@@ -50,11 +50,11 @@ watch(() => props.message, (val) => {
   gap: 10px;
   font-size: 12px;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  box-shadow: 0 4px 12px rgba(0,0,0,.15);
+  box-shadow: 0 4px 12px var(--shadow);
   z-index: 9999;
 }
 .toast.success { border-color: var(--copy-ok); color: var(--copy-ok); }
-.toast.error { border-color: #d47474; color: #d47474; }
+.toast.error { border-color: var(--error-color); color: var(--error-color); }
 .toast.info { border-color: var(--accent); color: var(--accent); }
 .toast i { font-size: 16px; }
 .toast-enter-active, .toast-leave-active { transition: all .3s; }

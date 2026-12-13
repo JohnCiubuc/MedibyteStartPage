@@ -135,7 +135,7 @@ const filteredTiles = computed(() => {
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(135deg, rgba(255,255,255,0.04) 0%, transparent 60%);
+  background: linear-gradient(135deg, var(--sheen) 0%, transparent 60%);
   border-radius: 14px;
 }
 
@@ -143,7 +143,7 @@ const filteredTiles = computed(() => {
   background: var(--bg-hover);
   border-color: var(--border-light);
   transform: translateY(-2px);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 6px 20px var(--shadow);
 }
 
 .tile-label {

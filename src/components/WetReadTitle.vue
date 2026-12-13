@@ -142,12 +142,6 @@ onUnmounted(() => {
 
 <style scoped>
 .title-band {
-  --accent-bright: #7ec4cb;
-  --well: #0b0e15;
-  --ring-faint: rgba(74, 158, 166, 0.28);
-  --iris-blade: rgba(74, 158, 166, 0.12);
-  --iris-blade-2: rgba(74, 158, 166, 0.2);
-
   position: relative;
   overflow: hidden;
   display: flex;
@@ -256,8 +250,8 @@ onUnmounted(() => {
 }
 
 .mode-tab {
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--hairline-faint);
+  border: 1px solid var(--hairline);
   border-radius: 4px;
   padding: 0.3em 0.75em 0.3em 0.6em;
   cursor: pointer;
@@ -276,14 +270,14 @@ onUnmounted(() => {
 
 .mode-tab:hover {
   color: var(--text-primary);
-  border-color: rgba(255, 255, 255, 0.18);
-  background: rgba(255, 255, 255, 0.06);
+  border-color: var(--hairline-strong);
+  background: var(--hairline);
 }
 
 .mode-tab.active {
   color: var(--accent-bright);
   border-color: var(--accent);
-  background: rgba(74, 158, 166, 0.1);
+  background: var(--accent-glow);
 }
 
 /* no underline pseudo-element needed anymore — border carries it */

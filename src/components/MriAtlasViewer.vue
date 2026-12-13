@@ -2,7 +2,7 @@
 <div class="select-none font-mono">
     <!-- Header -->
     <div class="mb-6 text-center">
-      <h3 class="text-2xl font-bold text-white tracking-tight mb-4">MRI {{ bodyPart }} Anatomy</h3>
+      <h3 class="text-2xl font-bold text-[var(--text-primary)] tracking-tight mb-4">MRI {{ bodyPart }} Anatomy</h3>
       <p class="text-gray-500 text-xs mt-4">Scroll or drag the image to navigate slices</p>
     </div>
 

@@ -246,18 +246,7 @@ function reset() {
 </script>
 
 <style scoped>
-/* ── Variables (mirror your app palette) ── */
 .followup {
-  --accent:        #4a9ea6;
-  --accent-bright: #7ec4cb;
-  --accent-glow:   rgba(74, 158, 166, 0.15);
-  --bg-surface:    var(--bg-surface, #13151a);
-  --bg-field:      rgba(0, 0, 0, 0.25);
-  --border:        rgba(255, 255, 255, 0.08);
-  --border-accent: rgba(74, 158, 166, 0.4);
-  --error-color:   #e05a5a;
-  --success-color: #4aab82;
-
   width: 100%;
   display: flex;
   flex-direction: column;

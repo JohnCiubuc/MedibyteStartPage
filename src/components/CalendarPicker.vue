@@ -139,8 +139,8 @@ function isShortcutActive(s) {
 
 <style scoped>
 .cal {
-  background: var(--bg-surface, #13151a);
-  border: 1px solid rgba(255,255,255,0.08);
+  background: var(--bg-surface);
+  border: 1px solid var(--hairline);
   border-radius: 8px;
   padding: 14px;
   user-select: none;
@@ -157,12 +157,12 @@ function isShortcutActive(s) {
   font-family: 'JetBrains Mono', monospace;
   font-size: 10px;
   letter-spacing: 0.14em;
-  color: var(--text-muted, #7a8a8b);
+  color: var(--text-muted);
 }
 .cal-nav {
   background: none;
   border: none;
-  color: var(--text-dim, #3d4f50);
+  color: var(--text-dim);
   font-size: 16px;
   cursor: pointer;
   padding: 2px 6px;
@@ -171,7 +171,7 @@ function isShortcutActive(s) {
   transition: color 0.15s, background 0.15s;
 }
 .cal-nav:hover {
-  color: var(--accent-bright, #7ec4cb);
+  color: var(--accent-bright);
   background: rgba(74,158,166,0.1);
 }
 
@@ -185,14 +185,14 @@ function isShortcutActive(s) {
   font-family: 'JetBrains Mono', monospace;
   font-size: 8px;
   letter-spacing: 0.08em;
-  color: var(--text-dim, #3d4f50);
+  color: var(--text-dim);
   text-align: center;
   padding: 3px 0 6px;
 }
 .cal-cell {
   font-family: 'JetBrains Mono', monospace;
   font-size: 11px;
-  color: var(--text-muted, #7a8a8b);
+  color: var(--text-muted);
   text-align: center;
   aspect-ratio: 1;
   display: flex;
@@ -207,23 +207,23 @@ function isShortcutActive(s) {
 .cal-cell.empty { cursor: default; pointer-events: none; }
 .cal-cell:hover:not(.past):not(.empty) {
   background: rgba(74,158,166,0.12);
-  color: var(--accent-bright, #7ec4cb);
+  color: var(--accent-bright);
 }
 .cal-cell.today {
-  color: var(--accent-bright, #7ec4cb);
+  color: var(--accent-bright);
   font-weight: 600;
 }
 .cal-cell.past {
-  color: var(--text-dim, #3d4f50);
+  color: var(--text-dim);
   cursor: default;
   opacity: 0.4;
 }
 .cal-cell.selected {
-  background: var(--accent, #4a9ea6);
+  background: var(--accent);
   color: #fff;
   font-weight: 600;
 }
-.cal-cell.selected:hover { background: var(--accent-bright, #7ec4cb); }
+.cal-cell.selected:hover { background: var(--accent-bright); }
 
 /* ── Shortcuts ── */
 .cal-shortcuts {
@@ -232,28 +232,28 @@ function isShortcutActive(s) {
   gap: 5px;
   margin-top: 12px;
   padding-top: 10px;
-  border-top: 1px solid rgba(255,255,255,0.06);
+  border-top: 1px solid var(--hairline);
 }
 .shortcut {
   background: none;
-  border: 1px solid rgba(255,255,255,0.07);
+  border: 1px solid var(--hairline);
   border-radius: 4px;
   padding: 4px 9px;
   font-family: 'JetBrains Mono', monospace;
   font-size: 9px;
   letter-spacing: 0.1em;
-  color: var(--text-dim, #3d4f50);
+  color: var(--text-dim);
   cursor: pointer;
   transition: border-color 0.15s, color 0.15s, background 0.15s;
 }
 .shortcut:hover {
   border-color: rgba(74,158,166,0.35);
-  color: var(--accent-bright, #7ec4cb);
+  color: var(--accent-bright);
   background: rgba(74,158,166,0.07);
 }
 .shortcut.active {
-  border-color: var(--accent, #4a9ea6);
-  color: var(--accent-bright, #7ec4cb);
+  border-color: var(--accent);
+  color: var(--accent-bright);
   background: rgba(74,158,166,0.12);
 }
 </style>

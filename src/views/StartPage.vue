@@ -14,7 +14,7 @@
   </Transition>
   <Transition name="fade-slide" appear>
     <TileGroup eyebrow="QGenda Medicine Teams"
-      title="Make sure you're logged into QGenda first!" :tiles="qgendaMedicineTiles"
+      title="Quick contact to the UHS Medical Teams" :tiles="qgendaMedicineTiles"
       :filter="searchQuery" />
   </Transition>
   <Transition name="fade-slide" appear>
@@ -75,6 +75,12 @@
       </p>
       <div v-if="showVersion" class="help-panel">
 
+        <p class="help-title">v1.1.3</p>
+        <ul class="version-list">
+          <li>Updated responsibilities to november</li>
+          <li>Added UT Epic remote link</li>
+          <li>Light mode toggle</li>
+        </ul>
         <p class="help-title">v1.1.2</p>
         <ul class="version-list">
           <li>Added QGenda Medicine Team Links</li>
@@ -262,6 +268,8 @@ const soloTiles = [
   { label: 'Radiographics', icon: 'https://thewetread.com/radiographics.svg', url: 'https://pubs.rsna.org/journal/radiographics' },
   { label: 'ACGME Cases', icon: 'https://thewetread.com/acgme-case-logger.svg', url: 'https://apps.acgme.org/ads/CaseLogs/CaseEntry/Insert' },
   { label: 'Resident Direct', icon: 'https://thewetread.com/resident-phone-directory.svg', url: 'https://login.mdstaff.com/uhssa/epriv?AuthCode=A347E2B4-BF88-40FE-A18A-FB8DBF112D91' },
+  { label: 'UT Epic', icon: 'https://thewetread.com/epic.png', url: 'https://et0582.access.epichosted.com/logon/LogonPoint/tmindex.html' },
+
   // { label: 'Contact Staff', icon: 'https://thewetread.com/attending.png', url: 'https://app.qgenda.com/OnCallSearch/68e7ce6d-aae2-453b-bc2e-01918097b1f5?isFromLandingPage=true' },
 
 // https://app.radprimer.com/curriculum
@@ -297,7 +305,7 @@ function searchChange(query) {
 .scanlines {
   position: fixed;
   inset: 0;
-  background-image: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0, 0, 0, 0.045) 2px, rgba(0, 0, 0, 0.045) 4px);
+  background-image: repeating-linear-gradient(0deg, transparent, transparent 2px, var(--scanline) 2px, var(--scanline) 4px);
   pointer-events: none;
   z-index: 0;
 }

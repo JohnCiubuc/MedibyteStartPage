@@ -101,7 +101,7 @@ defineProps({
   /* background: var(--bg-hover); */
   border-color: var(--border-light);
   transform: translateY(-2px);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 6px 20px var(--shadow);
 }
 
 .tile-label {

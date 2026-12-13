@@ -5,7 +5,7 @@
         <h1 class="directory-title">ER Resident Responsibilities</h1>
         <p class="directory-subtitle">{{ intro }}</p>
       </div>
-      <span class="revised-tag">Last Revised August 2026</span>
+      <span class="revised-tag">Last Revised November 2026</span>
     </div>
 
     <!-- SELECTOR -->
@@ -127,6 +127,7 @@ const trieveDuties = [
   { text: 'UH Inpatient and Inpatient Pedi plain films', time: 'until 9:30 PM', window: { start: '16:30', end: '21:30' } },
   { text: 'UH Outside interpretation studies (overreads)', time: 'when called, from 4:30 PM until 6:30 PM', window: { start: '16:30', end: '18:30' } },
   { text: 'MSRH studies (x-ray, CT, US, & MRI cord compression and MRI stroke limited)', time: 'from 4:30 PM until 6:30 PM', window: { start: '16:30', end: '18:30' } },
+  { text: 'Pavilion studies including all STAT CT and US', note: '(excluding thyroid US)' },
 ]
 
 const triageDuties = [
@@ -135,6 +136,7 @@ const triageDuties = [
   { text: 'ER and Trauma Ultrasound', time: 'until 6:30 PM', window: { start: '16:30', end: '18:30' } },
   { text: 'ER and Trauma Radiographs', time: 'until 6:30 PM', window: { start: '16:30', end: '18:30' } },
   { text: 'Emergent Fluoroscopy and Nuclear Medicine Studies', time: 'until 6:30 PM', window: { start: '16:30', end: '18:30' } },
+  { text: 'Pavilion studies including all STAT CT and US', note: '(excluding thyroid US)' },
 ]
 
 const weekend1Duties = [
@@ -159,13 +161,15 @@ const weekend2Duties = [
 ]
 
 const weekend3Duties = [
-  { text: 'MSRH ER and Inpatient CT Chest, Abdomen/Pelvis, and Neuro (including CTA)', time: 'until 6:30 PM', window: { start: '07:00', end: '18:30' } },
-  { text: 'MSRH ER and Inpatient MSK (including CTA)', time: 'until 6:30 PM', window: { start: '07:00', end: '18:30' } },
-  { text: 'MSRH ER and Inpatient Radiographs', time: 'until 6:30 PM', window: { start: '07:00', end: '18:30' } },
-  { text: 'MSRH ER and Inpatient Ultrasound', time: 'until 6:30 PM', window: { start: '07:00', end: '18:30' } },
+  { text: 'ALL STAT and non-STAT MSRH ACC and Inpatient CT Chest, Abdomen/Pelvis, and Neuro (including CTA)', time: 'until 6:30 PM', window: { start: '07:00', end: '18:30' } },
+  { text: 'ALL STAT and non-STAT MSRH ACC and Inpatient plain film and CT MSK (including CTA)', time: 'until 6:30 PM', window: { start: '07:00', end: '18:30' } },
+  { text: 'ALL STAT and non-STAT MSRH ACC and Inpatient Radiographs', time: 'until 6:30 PM', window: { start: '07:00', end: '18:30' } },
+  { text: 'ALL STAT and non-STAT MSRH ACC and Inpatient Ultrasound', time: 'until 6:30 PM', window: { start: '07:00', end: '18:30' } },
   { text: 'MSRH MRI Cord Compression', time: 'until 6:30 PM', window: { start: '07:00', end: '18:30' } },
   { text: 'Assist UH Neuro weekend residents', time: '7:00 AM – 11:30 AM', note: '(send to Neuro on-call faculty)', window: { start: '07:00', end: '11:30' } },
+  { text: 'Do NOT read outpatient STAT or non-STAT' },
   { text: 'Assist UH ER 1 and 2 residents', time: '11:30 AM – 6:30 PM', window: { start: '11:30', end: '18:30' } },
+  { text: 'Any request for MRI reads should be directed as follows', note: 'MSRH MRI body → body faculty on call; Neuro studies → neuro faculty on call (except cord compression and limited stroke studies); MRI MSK → MSK faculty on call' },
 ]
 
 const nights1Duties = [
@@ -174,6 +178,7 @@ const nights1Duties = [
   { text: 'ICU and inpatient Radiographs', time: 'until last modified 4:30 AM', note: '(ER Evening Faculty until 9:30 PM, then ER Night Faculty until 4:30 AM)', window: { start: '18:30', end: '04:30' } },
   { text: 'MRI Cord Compression Protocol', time: 'until 7:00 AM', window: { start: '18:30', end: '07:00' } },
   { text: 'Emergent nuclear medicine studies', note: 'if requested' },
+  { text: 'Assist UH ER Nights 2' },
 ]
 
 const nights2Duties = [
@@ -181,6 +186,7 @@ const nights2Duties = [
   { text: 'ER, Trauma, and Inpatient CT MSK (including CTA)', time: 'until 7:00 AM', note: '(ER Evening Faculty until 9:30 PM, then ER Night Faculty until 4:30 AM, then ER Morning Faculty until 7:00 AM)', window: { start: '18:30', end: '07:00' } },
   { text: 'ER and Trauma Ultrasound', time: 'until 7:00 AM', note: '(ER Evening Faculty until 9:30 PM, then ER Night Faculty until 4:30 AM, then ER Morning Faculty until 7:00 AM)', window: { start: '18:30', end: '07:00' } },
   { text: 'Emergent fluoroscopy studies', note: 'if requested' },
+  { text: 'Assist UH ER Nights 1' },
 ]
 
 const nights3Duties = [
@@ -259,7 +265,7 @@ const roles = [
     eyebrow: 'UH ER Nights · R2',
     title: 'Nights — Residents 1 + 2',
     hours: '6:30 PM – 7:00 AM',
-    duties: [...nights1Duties, ...nights2Duties],
+    duties: [...nights1Duties, ...nights2Duties].filter(d => !d.text.startsWith('Assist UH ER Nights')), // assisting each other is meaningless when one person covers both
   },
   {
     id: 'nights3',
@@ -518,19 +524,19 @@ function isDutyActive(duty) {
 
 .duty-text {
   font-size: 13px;
-  color: #b4cff8;
+  color: var(--duty-text);
   line-height: 1.5;
 }
 
 .duty-time {
   font-weight: 700;
-  color: #92dce5;
+  color: var(--duty-time);
   font-family: 'JetBrains Mono', monospace;
   font-size: 12px;
 }
 
 .duty-note {
-  color: #6b7c8d;
+  color: var(--duty-note);
   font-size: 12px;
   font-style: italic;
 }
@@ -542,32 +548,32 @@ function isDutyActive(duty) {
 
 .exceptions-card :deep(.hl-metastatic) {
   background: rgba(250, 204, 21, 0.18);
-  color: #facc15;
+  color: var(--hl-yellow);
 }
 
 .exceptions-card :deep(.hl-fracture) {
   background: rgba(248, 113, 113, 0.18);
-  color: #f87171;
+  color: var(--hl-red);
 }
 
 .exceptions-card :deep(.hl-msk) {
   background: rgba(45, 212, 191, 0.18);
-  color: #2dd4bf;
+  color: var(--hl-teal);
 }
 
 .exceptions-card :deep(.hl-critical) {
   background: rgba(248, 113, 113, 0.18);
-  color: #fb7185;
+  color: var(--hl-rose);
 }
 
 .exceptions-card :deep(.hl-readifcalled) {
   background: rgba(74, 222, 128, 0.18);
-  color: #4ade80;
+  color: var(--hl-green);
 }
 
 .exceptions-card :deep(.hl-notify) {
   background: rgba(167, 139, 250, 0.18);
-  color: #a78bfa;
+  color: var(--hl-violet);
 }
 
 .footnotes {

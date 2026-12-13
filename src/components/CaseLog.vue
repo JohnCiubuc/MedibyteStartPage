@@ -182,30 +182,30 @@ import Toast from './Toast.vue'
 // ─── System definitions ───────────────────────────────────────────────────────
 
 const SYSTEMS = {
-  abd:     { color: '#c8965a', bg: 'rgba(200,140,70,',  border: 'rgba(200,140,70,.22)'  },
-  breast:  { color: '#d49ec8', bg: 'rgba(180,100,170,', border: 'rgba(180,100,170,.22)' },
-  cardiac: { color: '#e07a7a', bg: 'rgba(210,90,90,',   border: 'rgba(210,90,90,.22)'   },
-  chest:   { color: '#4a9ea6', bg: 'rgba(74,158,166,',  border: 'rgba(74,158,166,.22)'  },
-  msk:     { color: '#72b87e', bg: 'rgba(90,160,100,',  border: 'rgba(90,160,100,.22)'  },
-  neuro:   { color: '#9b8de8', bg: 'rgba(120,100,200,', border: 'rgba(120,100,200,.25)' },
-  nucs:    { color: '#a0c878', bg: 'rgba(140,190,90,',  border: 'rgba(140,190,90,.22)'  },
-  peds:    { color: '#78b8d4', bg: 'rgba(90,160,200,',  border: 'rgba(90,160,200,.22)'  },
-  pelvis:  { color: '#c47aaa', bg: 'rgba(180,90,140,',  border: 'rgba(180,90,140,.22)'  },
-  vasc:    { color: '#d47474', bg: 'rgba(200,80,80,',   border: 'rgba(200,80,80,.22)'   },
+  abd:     { color: 'var(--sys-abd)', bg: 'rgba(200,140,70,',  border: 'rgba(200,140,70,.22)'  },
+  breast:  { color: 'var(--sys-breast)', bg: 'rgba(180,100,170,', border: 'rgba(180,100,170,.22)' },
+  cardiac: { color: 'var(--sys-cardiac)', bg: 'rgba(210,90,90,',   border: 'rgba(210,90,90,.22)'   },
+  chest:   { color: 'var(--sys-chest)', bg: 'rgba(74,158,166,',  border: 'rgba(74,158,166,.22)'  },
+  msk:     { color: 'var(--sys-msk)', bg: 'rgba(90,160,100,',  border: 'rgba(90,160,100,.22)'  },
+  neuro:   { color: 'var(--sys-neuro)', bg: 'rgba(120,100,200,', border: 'rgba(120,100,200,.25)' },
+  nucs:    { color: 'var(--sys-nucs)', bg: 'rgba(140,190,90,',  border: 'rgba(140,190,90,.22)'  },
+  peds:    { color: 'var(--sys-peds)', bg: 'rgba(90,160,200,',  border: 'rgba(90,160,200,.22)'  },
+  pelvis:  { color: 'var(--sys-pelvis)', bg: 'rgba(180,90,140,',  border: 'rgba(180,90,140,.22)'  },
+  vasc:    { color: 'var(--sys-vasc)', bg: 'rgba(200,80,80,',   border: 'rgba(200,80,80,.22)'   },
 }
 
 
 const systemKeys = Object.keys(SYSTEMS)
 
 function sysBadgeStyle(s) {
-  const c = SYSTEMS[s] || { color: '#6b7fa3', bg: 'rgba(107,127,163,', border: 'rgba(107,127,163,.22)' }
+  const c = SYSTEMS[s] || { color: 'var(--sys-other)', bg: 'rgba(107,127,163,', border: 'rgba(107,127,163,.22)' }
   return `color:${c.color};background:${c.bg}0.12);border-color:${c.border}`
 }
 
 function sysPillStyle(s, active) {
-  const c = SYSTEMS[s] || { color: '#6b7fa3', bg: 'rgba(107,127,163,', border: 'rgba(107,127,163,.22)' }
+  const c = SYSTEMS[s] || { color: 'var(--sys-other)', bg: 'rgba(107,127,163,', border: 'rgba(107,127,163,.22)' }
   const opacity = active ? '0.22' : '0.1'
-  return `color:${c.color};background:${c.bg}${opacity});border-color:${c.border};${active ? 'filter:brightness(1.4)' : ''}`
+  return `color:${c.color};background:${c.bg}${opacity});border-color:${c.border};${active ? 'filter:var(--sys-active-filter)' : ''}`
 }
 
 // ─── Demo data ────────────────────────────────────────────────────────────────
