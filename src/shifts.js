@@ -41,8 +41,12 @@ export function handoffsOf(duties) {
     d.faculty?.slice(1).forEach((next, i) => {
       const at = d.faculty[i].until
       if (at === d.window.end) return
+      const [h, m] = at.split(':')
+      const time = new Date(new Date().setHours(h, m, 0, 0))
+      // only the patient groups still being read once this faculty takes over
+      const from = d.parts ? d.parts.filter((p) => isWithinWindow(p.window, time)).map((p) => p.from).join(', ') : d.from
       const covers = ((byTime[at] ??= {})[next.name] ??= [])
-      covers.push(d.text + (d.from ? ` (${d.from})` : '') + (d.note ? `. ${d.note}` : ''))
+      covers.push(d.text + (from ? ` (${from})` : '') + (d.note ? `. ${d.note}` : ''))
     })
   }
   return Object.entries(byTime).map(([at, faculty]) => ({

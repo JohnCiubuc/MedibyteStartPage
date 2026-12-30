@@ -54,6 +54,14 @@
               <div class="duty-body">
                 <p class="duty-title">{{ d.text }}</p>
                 <p v-if="d.from" class="meta"><span class="meta-label">Covers</span>{{ d.from }}</p>
+                <div v-if="d.parts" class="meta">
+                  <span class="meta-label">Covers</span>
+                  <ul class="parts">
+                    <li v-for="p in d.parts" :key="p.from" :class="{ 'part--dim': roleIsOn && !isWithinWindow(p.window, now) }">
+                      {{ p.from }} <span class="part-time">{{ p.time }}</span>
+                    </li>
+                  </ul>
+                </div>
                 <p v-if="d.faculty" class="meta">
                   <span class="meta-label">Faculty</span>
                   <span class="faculty">
@@ -143,6 +151,8 @@ const intro = 'Responsibilities include ALL STAT studies from ER, trauma, and in
  * Duty fields:
  *   text     the study or task (headline)
  *   from     which patients / site it covers
+ *   parts    use instead of from/time when patient groups have different hours:
+ *            [{ from, time, window }]
  *   time     cutoff as worded in the official document
  *   note     anything else worth knowing
  *   faculty  who staffs it, in handoff order; `until` is when each hands off
@@ -152,6 +162,8 @@ const intro = 'Responsibilities include ALL STAT studies from ER, trauma, and in
  */
 const ER_SCHEDULE = 'https://app.qgenda.com/link/view?linkKey=02d6b9de-20f0-4962-854b-e9014c7ec792'
 const NEURO_SCHEDULE = 'https://app.qgenda.com/link/view?linkKey=8bf0cc5a-626b-4ffe-a04d-7834e5e02ae7'
+const BODY_SCHEDULE = 'https://app.qgenda.com/link/view?linkKey=d5d412ef-3a90-408b-9eb1-e01037d67c6a'
+const MSK_SCHEDULE = 'https://app.qgenda.com/link/view?linkKey=d89c05f6-2d5e-46df-bdfe-ebe99d63c567'
 // QGenda schedule for each faculty name; names not listed show as plain text
 const FACULTY_LINKS = {
   'ER Evening': ER_SCHEDULE,
@@ -165,6 +177,8 @@ const FACULTY_LINKS = {
 const linkFaculty = (text) => text
   .replace(/ER night faculty/gi, `<a href="${ER_SCHEDULE}">$&</a>`)
   .replace(/neuro (on-call faculty|faculty on call)/gi, `<a href="${NEURO_SCHEDULE}">$&</a>`)
+  .replace(/body faculty on call/gi, `<a href="${BODY_SCHEDULE}">$&</a>`)
+  .replace(/MSK faculty on call/gi, `<a href="${MSK_SCHEDULE}">$&</a>`)
 
 const NIGHT_FACULTY = [
   { name: 'ER Evening', until: '21:30' },
@@ -222,6 +236,22 @@ const weekend2Duties = [
   { text: 'Assist ER Weekend 1', time: 'until 6:30 PM', window: { start: '07:00', end: '18:30' } },
 ]
 
+// One person covering both: Weekend 1 and 2 merged where they only split a study between them,
+// and "Assist Weekend 1" dropped. Update this with the two lists above.
+const weekend12Duties = [
+  { text: 'CT Chest, Abdomen/Pelvis, and MSK (including CTA)', from: 'ER, Trauma, Inpatient', time: 'until 6:30 PM', faculty: AM1_THEN_EVENING, window: { start: '07:00', end: '18:30' } },
+  { text: 'CT Neuro', from: 'ER, Trauma, Inpatient', time: 'starts 2:30 PM until 6:30 PM', faculty: [{ name: 'ER Evening', until: '18:30' }], window: { start: '14:30', end: '18:30' } },
+  { text: 'MRI Cord Compression and MRI Stroke Limited Protocol', time: 'starts 2:30 PM until 6:30 PM', faculty: [{ name: 'ER Evening', until: '18:30' }], window: { start: '14:30', end: '18:30' } },
+  { text: 'Ultrasound', from: 'ER, Trauma, Inpatient', time: 'until 6:30 PM', faculty: AM1_THEN_EVENING, window: { start: '07:00', end: '18:30' } },
+  { text: 'Radiographs', faculty: AM2_THEN_EVENING, note: 'ICU: ALL, STAT and non-STAT', window: { start: '07:00', end: '18:30' }, parts: [
+    { from: 'ER, Trauma', time: 'starts 12:00 PM (last modified) until 6:30 PM', window: { start: '12:00', end: '18:30' } },
+    { from: 'Inpatient, ICU', time: 'until last modified 2:30 PM', window: { start: '07:00', end: '14:30' } },
+  ] },
+  { text: 'Pediatric Radiographs', from: 'Inpatient', time: 'until 6:30 PM', faculty: AM2_THEN_EVENING, note: 'Until last modified 8:00 AM: ALL, STAT and non-STAT', window: { start: '07:00', end: '18:30' } },
+  { text: 'Emergent Fluoro and Nuclear Medicine Studies', time: 'until 6:30 PM', faculty: AM1_THEN_EVENING, window: { start: '07:00', end: '18:30' } },
+  { text: 'Outside Read Interpretations', time: 'when called, until 6:30 PM', faculty: AM1_THEN_EVENING, window: { start: '07:00', end: '18:30' } },
+]
+
 const weekend3Duties = [
   { text: 'CT Chest, Abdomen/Pelvis, and Neuro (including CTA): ALL, STAT and non-STAT', from: 'MSRH ACC, Inpatient', time: 'until 6:30 PM', window: { start: '07:00', end: '18:30' } },
   { text: 'Plain film and CT MSK (including CTA): ALL, STAT and non-STAT', from: 'MSRH ACC, Inpatient', time: 'until 6:30 PM', window: { start: '07:00', end: '18:30' } },
@@ -249,6 +279,20 @@ const nights2Duties = [
   { text: 'Ultrasound', from: 'ER, Trauma', time: 'until 7:00 AM', faculty: NIGHT_FACULTY, window: { start: '18:30', end: '07:00' } },
   { text: 'Emergent fluoroscopy studies', time: 'if requested' },
   { text: 'Assist UH ER Nights 1' },
+]
+
+// One person covering both: Nights 1 and 2 with matching lines combined and the "Assist" lines dropped.
+// Update this with the two lists above.
+const nights12Duties = [
+  { text: 'CT Chest, Abdomen/Pelvis, and MSK (including CTA)', from: 'ER, Trauma, Inpatient', time: 'until 7:00 AM', faculty: NIGHT_FACULTY, window: { start: '18:30', end: '07:00' } },
+  { text: 'CT Neuro', from: 'ER, Trauma, Inpatient', time: 'until 7:00 AM', faculty: NIGHT_NEURO_FACULTY, note: 'Code strokes 4:30–7:00 AM go to ER Night Faculty', window: { start: '18:30', end: '07:00' } },
+  { text: 'MRI Cord Compression Protocol', time: 'until 7:00 AM', window: { start: '18:30', end: '07:00' } },
+  { text: 'Ultrasound', from: 'ER, Trauma', time: 'until 7:00 AM', faculty: NIGHT_FACULTY, window: { start: '18:30', end: '07:00' } },
+  { text: 'Radiographs', faculty: NIGHT_FACULTY, window: { start: '18:30', end: '07:00' }, parts: [
+    { from: 'ER, Trauma', time: 'until 7:00 AM', window: { start: '18:30', end: '07:00' } },
+    { from: 'ICU, Inpatient', time: 'until last modified 4:30 AM', window: { start: '18:30', end: '04:30' } },
+  ] },
+  { text: 'Emergent fluoroscopy and nuclear medicine studies', time: 'if requested' },
 ]
 
 const nights3Duties = [
@@ -299,7 +343,7 @@ const roles = [
     eyebrow: 'UH ER Weekend',
     title: 'Weekend 1 + 2',
     hours: '7:00 AM – 6:30 PM',
-    duties: [...weekend1Duties, ...weekend2Duties],
+    duties: weekend12Duties,
   },
   {
     id: 'weekend3',
@@ -327,7 +371,7 @@ const roles = [
     eyebrow: 'UH ER Nights · R2',
     title: 'Nights — Residents 1 + 2',
     hours: '6:30 PM – 7:00 AM',
-    duties: [...nights1Duties, ...nights2Duties].filter(d => !d.text.startsWith('Assist UH ER Nights')), // assisting each other is meaningless when one person covers both
+    duties: nights12Duties,
   },
   {
     id: 'nights3',
@@ -609,6 +653,9 @@ const handoffs = computed(() => handoffsOf(activeRole.value.duties))
 
 .meta { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 7px; align-items: baseline; margin-top: 6px; font-size: 13.5px; line-height: 1.5; color: var(--text-muted); }
 .meta-label { opacity: 0.75; }
+.parts { list-style: none; }
+.part-time { margin-left: 8px; font-weight: 600; color: var(--duty-time); }
+.part--dim { opacity: 0.45; }
 .faculty { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 7px; }
 .faculty-step { white-space: nowrap; color: inherit; }
 a.faculty-step { text-decoration: underline; text-decoration-color: var(--border-light); text-underline-offset: 3px; }

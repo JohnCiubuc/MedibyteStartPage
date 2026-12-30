@@ -43,3 +43,16 @@ test('faculty handoffs', () => {
   assert.deepEqual(due('2026-12-29T21:30:10', '2026-12-29T21:30:40'), []) // only once
   assert.deepEqual(due('2026-12-29T23:50', '2026-12-30T05:00'), ['04:30']) // away over midnight
 })
+
+test('handoffs skip patient groups that have ended', () => {
+  const [handoff] = handoffsOf([{
+    text: 'Radiographs',
+    faculty: [{ name: 'ER Night', until: '04:30' }, { name: 'ER Morning', until: '07:00' }],
+    window: { start: '18:30', end: '07:00' },
+    parts: [
+      { from: 'ER', window: { start: '18:30', end: '07:00' } },
+      { from: 'ICU', window: { start: '18:30', end: '04:30' } },
+    ],
+  }])
+  assert.equal(handoff.body, 'ER Morning: Radiographs (ER)')
+})
