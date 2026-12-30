@@ -1,6 +1,6 @@
 <template>
   <div class="page">
-    <main class="main" :class="{ 'main--wide': ['quickaccess', 'phone', 'responsible'].includes(activeMode) }">
+    <main class="main" :class="{ 'main--wide': ['quickaccess', 'phone', 'responsible', 'contrast'].includes(activeMode) }">
 <WetReadTitle :currentMode="activeMode" @modeChange="openPage" />
 <!-- then conditionally render your views: -->
 <template v-if="activeMode === 'quickaccess'">
@@ -71,6 +71,12 @@
   </Transition>
 </template>
 
+<template v-else-if="activeMode === 'contrast'">
+  <Transition name="fade-slide" appear>
+    <ContrastSafety/>
+  </Transition>
+</template>
+
 
       <p v-show="!nothingMatches" class="feedback">
         Any questions, suggestions, or improvements?
@@ -90,6 +96,7 @@
           <li>Responsibilities: shows what is yours right now and which faculty is covering, with QGenda links</li>
           <li>Responsibilities: remembers your role for the shift, with optional faculty change alerts</li>
           <li>Phone Directory: section filters, click to copy, and pinned numbers</li>
+          <li>Contrast Safety: premedication with dose times, reaction treatment, and extravasation</li>
           <li>Search shows only matching tiles, now including Quick Access</li>
           <li>MSK MRI viewer: slice counter, stops at the first and last slice</li>
           <li>Back button and bookmarks work for each page</li>
@@ -193,13 +200,15 @@ import StudyFollowup from '@/components/StudyFollowup.vue'
 // import CaseLog from '@/components/CaseLog.vue'
 import PhoneDirectory from '@/components/PhoneDirectory.vue'
 import ResponsibilitiesOverview from '@/components/ResponsibilitiesOverview.vue'
+import ContrastSafety from '@/components/ContrastSafety.vue'
 
 const showVersion = ref(false)
 const searchQuery = ref('')
 const searchBar = ref(null)
 // Each page lives at a hash so Back and bookmarks work without server rewrites.
 // Remind Me is unlisted: no link anywhere, only reachable at #remind.
-const PAGES = { '#phone': 'phone', '#responsibilities': 'responsible', '#remind': 'followup' }
+const PAGES = { '#phone': 'phone', '#responsibilities': 'responsible', '#remind': 'followup',
+  '#contrast': 'contrast', '#reaction': 'contrast', '#extravasation': 'contrast' } // the page's three tabs
 const route = useRoute()
 const router = useRouter()
 const activeMode = computed(() => PAGES[route.hash] ?? 'quickaccess')
@@ -321,6 +330,7 @@ const MSKTiles = [
 const pageCards = [
   { mode: 'responsible', label: 'Responsibilities', keywords: 'shift duties exceptions overread' },
   { mode: 'phone', label: 'Phone Directory', keywords: 'phone number extension tech reading room' },
+  { mode: 'contrast', label: 'Contrast Safety', keywords: 'premed premedication pre-medication prednisone benadryl diphenhydramine methylprednisolone solumedrol hydrocortisone steroid allergy allergic contrast reaction anaphylaxis epinephrine epi hives extravasation infiltration iodinated gadolinium' },
 ]
 const visibleCards = computed(() => filterTiles(pageCards, searchQuery.value).map(c => c.mode))
 // QGenda and Resident Direct live in Contacts, which folds away while searching

@@ -50,6 +50,9 @@
             <!-- <span class="tab-dot" aria-hidden="true" /> -->
             RESPONSIBILITIES
           </button>
+          <button class="mode-tab" :class="{ active: currentMode === 'contrast' }" @click="$emit('modeChange', 'contrast')">
+            CONTRAST
+          </button>
           <!-- <button class="mode-tab" :class="{ active: currentMode === 'caselog' }" @click="$emit('modeChange', 'caselog')" aria-current="currentMode === 'caselog' ? 'page' : undefined"> -->
           <!--   <span class="tab-dot" aria-hidden="true" /> -->
           <!--   COMMUNITY CASELOG -->

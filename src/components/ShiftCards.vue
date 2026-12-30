@@ -19,6 +19,14 @@
       </span>
       <i class="ti ti-arrow-right shift-arrow" aria-hidden="true"></i>
     </button>
+    <button v-show="show.includes('contrast')" class="shift-card" type="button" @click="$emit('open', 'contrast')">
+      <i class="ti ti-vaccine shift-icon" aria-hidden="true"></i>
+      <span class="shift-text">
+        <span class="shift-label">Contrast Safety</span>
+        <span class="shift-hint">Premedication, reactions, extravasation</span>
+      </span>
+      <i class="ti ti-arrow-right shift-arrow" aria-hidden="true"></i>
+    </button>
   </div>
 </template>
 
@@ -43,11 +51,12 @@ onUnmounted(() => clearInterval(timer))
 <style scoped>
 .shift-cards {
   width: 100%;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: var(--main-gap);
 }
 .shift-card {
+  flex: 1 1 260px;
   display: flex;
   align-items: center;
   gap: 16px;
