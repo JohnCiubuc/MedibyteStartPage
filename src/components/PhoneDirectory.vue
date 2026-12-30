@@ -1,25 +1,36 @@
 <template>
   <div class="phone-directory">
     <div class="directory-header">
-      <h1 class="directory-title">Radiology Phone Directory</h1>
       <input
         v-model="search"
         class="search-input"
-        placeholder="Search name or number…"
-        autofocus
+        placeholder="Search name, department or number…"
+        ref="searchInput"
       />
+      <nav v-if="!search.trim()" class="tags" aria-label="Show one section">
+        <button type="button" class="tag" :class="{ 'tag--on': !tag }" :aria-pressed="!tag" @click="pickTag(null)">All</button>
+        <button v-for="t in tags" :key="t" type="button" class="tag" :class="{ 'tag--on': tag === t }"
+          :aria-pressed="tag === t" @click="pickTag(tag === t ? null : t)">{{ t }}</button>
+      </nav>
     </div>
-    <div class="groups-grid">
-      <section v-for="group in filteredGroups" :key="group.title + group.eyebrow" class="card">
+    <p v-if="!filteredGroups.length" class="hint">No numbers match "{{ search }}"</p>
+    <p v-else-if="!pinned.length" class="hint">Click a number to copy it. Star the ones you call most to keep them at the top.</p>
+    <div class="groups">
+      <section v-for="group in shownGroups" :key="group.id" class="card"
+        :class="{ 'card--pinned': group.pinned }">
         <span class="section-eyebrow">{{ group.eyebrow }}</span>
         <h2 class="card-title">{{ group.title }}</h2>
         <ul class="entry-list">
           <li v-for="(e, i) in group.entries" :key="i" class="entry-row">
-            <span class="entry-label">{{ e.label }}</span>
-            <span class="entry-numbers">
+            <button type="button" class="entry" @click="useNumber(e)">
+              <span class="entry-label">{{ e.label }}</span>
               <span v-if="e.extCell" class="entry-ext">{{ e.extCell }}</span>
-              <span v-if="e.number" class="entry-number">{{ e.number }}</span>
-            </span>
+              <span class="entry-number">{{ copied === e ? 'Copied' : e.number }}</span>
+            </button>
+            <button type="button" class="star" :class="{ 'star--on': isPinned(e) }" :aria-pressed="isPinned(e)"
+              :aria-label="`Pin ${e.label} ${e.number}`" :title="isPinned(e) ? 'Unpin' : 'Pin to top'" @click="togglePin(e)">
+              <i class="ti" :class="isPinned(e) ? 'ti-star-filled' : 'ti-star'" aria-hidden="true"></i>
+            </button>
           </li>
         </ul>
       </section>
@@ -28,9 +39,12 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, shallowRef, computed, onMounted, watch } from 'vue'
 
 const search = ref('')
+const searchInput = ref(null)
+// autofocus only fires on page load, not when switching to this view
+onMounted(() => searchInput.value.focus())
 
 const allGroups = [
   {
@@ -311,149 +325,175 @@ const allGroups = [
     ],
   },
 ]
+// Titles repeat (two "Procedures"), so sections need their own id to render correctly
+allGroups.forEach((g, i) => { g.id = i })
 
 const filteredGroups = computed(() => {
   const q = search.value.toLowerCase().trim()
   if (!q) return allGroups
   return allGroups
-    .map(g => ({
-      ...g,
-      entries: g.entries.filter(
-        e =>
-          e.label.toLowerCase().includes(q) ||
-          e.number.includes(q) ||
-          (e.extCell && e.extCell.includes(q))
-      ),
-    }))
-    .filter(
-      g =>
-        g.entries.length ||
-        g.title.toLowerCase().includes(q) ||
-        g.eyebrow.toLowerCase().includes(q)
-    )
+    .map(g => {
+      // A matching heading ("KSP", "reading room") keeps all of its numbers
+      if (g.title.toLowerCase().includes(q) || g.eyebrow.toLowerCase().includes(q)) return g
+      return {
+        ...g,
+        entries: g.entries.filter(
+          e =>
+            e.label.toLowerCase().includes(q) ||
+            e.number.includes(q) ||
+            (e.extCell && e.extCell.includes(q))
+        ),
+      }
+    })
+    .filter(g => g.entries.length)
 })
+
+// ---- Pinned numbers (saved in this browser) ----
+const PIN_KEY = 'pinnedNumbers'
+const keyOf = (e) => `${e.label}|${e.number}`
+const pinned = ref([])
+try { pinned.value = JSON.parse(localStorage.getItem(PIN_KEY)) ?? [] } catch { /* storage blocked or corrupt: no pins */ }
+
+const isPinned = (e) => pinned.value.includes(keyOf(e))
+function togglePin(e) {
+  const key = keyOf(e)
+  pinned.value = isPinned(e) ? pinned.value.filter(k => k !== key) : [...pinned.value, key]
+  try { localStorage.setItem(PIN_KEY, JSON.stringify(pinned.value)) } catch { /* storage blocked: just won't persist */ }
+}
+
+// ---- Section tags: picking one hides every other section ----
+const tagOf = (g) => g.title === 'Imaging Extensions' ? g.eyebrow.replace('UT Health - ', 'UT ') : g.title
+const tags = [...new Set(allGroups.map(tagOf))]
+const tag = ref(null)
+function pickTag(t) {
+  tag.value = t
+  window.scrollTo(0, 0)
+}
+// Typing always searches the whole directory
+watch(search, () => { tag.value = null })
+
+const shownGroups = computed(() => {
+  if (tag.value) return allGroups.filter(g => tagOf(g) === tag.value)
+  const entries = allGroups.flatMap(g => g.entries).filter(isPinned)
+  if (search.value.trim() || !entries.length) return filteredGroups.value
+  return [{ eyebrow: 'Saved in this browser', title: 'Pinned', id: 'pinned', entries, pinned: true }, ...filteredGroups.value]
+})
+
+// ---- Click to copy; on a phone, full 10-digit numbers dial instead ----
+const copied = shallowRef(null) // shallow: compared by identity in the template
+let copiedTimer = null
+async function useNumber(e) {
+  const digits = e.number.replace(/\D/g, '')
+  if (digits.length === 10 && window.matchMedia('(pointer: coarse)').matches) {
+    window.location = `tel:${digits}`
+    return
+  }
+  try {
+    await navigator.clipboard.writeText(e.number)
+  } catch {
+    return // clipboard blocked: never claim it was copied
+  }
+  copied.value = e
+  clearTimeout(copiedTimer)
+  copiedTimer = setTimeout(() => { copied.value = null }, 1200)
+}
 </script>
 
 <style scoped>
-.phone-directory {
-  padding: 20px;
-  font-family: 'Inter', sans-serif;
-}
+.phone-directory { width: 100%; }
 
 .directory-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 20px;
-  gap: 16px;
-  flex-wrap: wrap;
-}
-
-.directory-title {
-  font-size: 18px;
-  font-weight: 600;
-  color: var(--text-primary);
-  margin: 0;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 10px 0 12px;
+  background: var(--bg-base);
 }
 
 .search-input {
+  width: 100%;
+  padding: 15px 20px;
   background: var(--bg-raised);
-  border: 1px solid var(--border);
-  color: var(--text-primary);
-  font-family: 'Inter', sans-serif;
-  font-size: 13px;
-  padding: 8px 14px;
-  border-radius: 8px;
+  border: 1px solid var(--text-muted);
+  border-radius: 10px;
   outline: none;
-  width: 240px;
-  transition: border-color 0.2s;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 16px;
 }
-.search-input::placeholder { color: var(--text-dim); }
-.search-input:focus { border-color: var(--accent); }
+.search-input::placeholder { color: var(--text-primary); opacity: 0.7; }
+.search-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); }
 
-.groups-grid {
-  display: grid;
-  /* grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); */
-  grid-template-columns: repeat(2, 1fr);
-  gap: 14px;
+/* Keep clear of the fixed theme button in the top-right corner */
+@media (max-width: 1540px) {
+  .directory-header { padding-right: 40px; }
 }
+
+.tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.tag {
+  padding: 6px 12px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+@media (max-width: 640px) {
+  .tags { flex-wrap: nowrap; overflow-x: auto; }
+  .tag { flex: none; }
+}
+.tag--on { background: var(--accent); border-color: var(--accent); color: var(--bg-base); font-weight: 600; }
+.tag:not(.tag--on):hover { background: var(--bg-hover); border-color: var(--accent); }
+
+.hint { margin: 0 0 12px; font-size: 13px; color: var(--text-muted); }
+
+.groups { columns: 3 320px; column-gap: 14px; }
 
 .card {
+  break-inside: avoid;
+  margin-bottom: 14px;
+  padding: 16px 12px 12px;
   background: var(--bg-surface);
   border: 1px solid var(--border);
   border-radius: 14px;
-  padding: 16px 18px;
 }
+.card--pinned { border-color: var(--accent); }
 
-.section-eyebrow {
-  display: block;
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--accent);
-  font-family: 'JetBrains Mono', monospace;
-  margin-bottom: 3px;
-}
+.section-eyebrow { display: block; padding: 0 8px; font-size: 12px; color: var(--text-muted); }
+.card-title { margin: 0 0 8px; padding: 0 8px; font-size: 16px; font-weight: 600; color: var(--text-primary); }
+.entry-list { list-style: none; margin: 0; padding: 0; }
 
-.card-title {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--text-primary);
-  margin: 0 0 12px;
-}
+.entry-row { display: flex; align-items: center; border-radius: 8px; }
+.entry-row:hover { background: var(--bg-hover); }
 
-.entry-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-}
-
-.entry-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 8px;
-  padding: 4px 6px;
-  border-radius: 6px;
-  transition: background 0.15s;
-}
-
-.entry-row:hover {
-  background: var(--bg-raised);
-}
-
-.entry-label {
-  font-size: 12px;
-  color: var(--text-muted);
+.entry {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.entry-numbers {
   display: flex;
-  gap: 8px;
-  align-items: center;
-  flex-shrink: 0;
+  align-items: baseline;
+  gap: 10px;
+  padding: 7px 8px;
+  background: none;
+  border: none;
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
 }
-
-.entry-ext {
-  font-size: 11px;
-  color: var(--text-dim);
-  font-family: 'JetBrains Mono', monospace;
-}
-
+.entry-label { flex: 1; min-width: 0; font-size: 14px; }
+.entry-ext { font-size: 12px; color: var(--text-muted); }
 .entry-number {
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--accent);
   font-family: 'JetBrains Mono', monospace;
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--accent-bright);
   white-space: nowrap;
 }
+
+.star { padding: 6px 8px; background: none; border: none; color: var(--text-dim); font-size: 16px; cursor: pointer; }
+.star:hover, .star--on { color: var(--hl-yellow); }
+
+.entry:focus-visible, .star:focus-visible, .tag:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 </style>

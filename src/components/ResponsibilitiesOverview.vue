@@ -1,6 +1,6 @@
 <template>
   <div class="responsibilities-directory">
-    <div class="directory-header">
+    <div v-if="!selected" class="directory-header">
       <div class="header-text">
         <h1 class="directory-title">ER Resident Responsibilities</h1>
         <p class="directory-subtitle">{{ intro }}</p>
@@ -10,44 +10,75 @@
 
     <!-- SELECTOR -->
     <div v-if="!selected" class="selector-grid">
-      <button v-for="role in roles" :key="role.id" class="selector-card" @click="selected = role.id">
+      <button v-for="role in sortedRoles" :key="role.id" class="selector-card"
+        :class="{ 'selector-card--now': onNow.has(role.id) }" @click="pick(role)">
         <span class="section-eyebrow">{{ role.eyebrow }}</span>
         <h2 class="card-title">{{ role.title }}</h2>
         <span class="role-hours">{{ role.hours }}</span>
+        <span v-if="onNow.has(role.id)" class="now-badge">On now</span>
       </button>
     </div>
 
     <!-- DETAIL VIEW -->
     <div v-else class="detail-view">
-      <button class="back-btn" @click="selected = null">← Back to shifts</button>
+      <div class="detail-bar">
+        <button class="back-btn" @click="selected = null">← All shifts</button>
+        <span class="revised-tag">Last Revised November 2026</span>
+      </div>
 
+      <div class="detail-columns">
       <section class="card duty-card">
-        <span class="section-eyebrow">{{ activeRole.eyebrow }}</span>
-        <h2 class="card-title">{{ activeRole.title }}</h2>
-        <span class="role-hours role-hours--detail">{{ activeRole.hours }}</span>
+        <div class="duty-head">
+          <div>
+            <h2 class="role-title">{{ activeRole.title }}</h2>
+            <p class="role-sub">{{ activeRole.eyebrow }} · {{ activeRole.hours }}</p>
+          </div>
+          <span class="clock" :class="{ 'clock--on': roleIsOn }">{{ roleIsOn ? `On now · ${nowLabel}` : 'Not on right now' }}</span>
+        </div>
+        <p class="scope">{{ intro }}</p>
+        <div v-if="roleIsOn && handoffs.length" class="alerts">
+          <button type="button" class="alerts-btn" :class="{ 'alerts-btn--on': alertsOn }" :aria-pressed="alertsOn"
+            :disabled="alertsBlocked" @click="toggleAlerts">
+            <i class="ti" :class="alertsOn ? 'ti-bell-ringing' : 'ti-bell'" aria-hidden="true"></i>
+            {{ alertsOn ? 'Faculty change alerts on' : 'Alert me when faculty change' }}
+          </button>
+          <span v-if="alertsBlocked">Notifications are blocked. Allow them for this site in your browser settings.</span>
+          <span v-else>At {{ handoffs.map(h => formatTime(h.at)).join(' and ') }}. Keep this site open in a tab.</span>
+        </div>
 
-        <p class="now-indicator">
-          Current time: {{ nowLabel }}
-          <span class="now-indicator-hint">— dimmed items are outside their active window right now</span>
-        </p>
-
-        <ol class="duty-list">
-          <li v-for="(d, i) in activeRole.duties" :key="i" class="duty-row"
-            :class="{ 'duty-row--dim': !isDutyActive(d) }">
-            <span class="duty-num">{{ i + 1 }}</span>
-            <div class="duty-text">
-              <span>{{ d.text }}</span>
-              <span v-if="d.time" class="duty-time"> &nbsp;{{ d.time }}</span>
-              <span v-if="d.note" class="duty-note"> &nbsp;{{ d.note }}</span>
-            </div>
-          </li>
-        </ol>
+        <div v-for="group in dutyGroups" :key="group.title" class="duty-group" :class="{ 'duty-group--dim': group.dim }">
+          <h3 class="group-title">{{ group.title }} <span>{{ group.duties.length }}</span></h3>
+          <ol class="duty-list">
+            <li v-for="d in group.duties" :key="d.num" class="duty">
+              <span class="duty-num">{{ d.num }}</span>
+              <div class="duty-body">
+                <p class="duty-title">{{ d.text }}</p>
+                <p v-if="d.from" class="meta"><span class="meta-label">Covers</span>{{ d.from }}</p>
+                <p v-if="d.faculty" class="meta">
+                  <span class="meta-label">Faculty</span>
+                  <span class="faculty">
+                  <template v-for="(f, i) in d.faculty" :key="f.name">
+                    <span v-if="i" class="faculty-arrow" aria-hidden="true">→</span>
+                    <component :is="FACULTY_LINKS[f.name] ? 'a' : 'span'" :href="FACULTY_LINKS[f.name]"
+                      :title="FACULTY_LINKS[f.name] && `Open ${f.name} faculty in QGenda`" class="faculty-step" :class="{ 'faculty-step--now': f === facultyNow(d) }">
+                      {{ f.name }}<template v-if="d.faculty.length > 1"> until {{ formatTime(f.until) }}</template>
+                    </component>
+                  </template>
+                  </span>
+                </p>
+                <p v-if="d.note" class="meta"><span class="meta-label">Note</span><span class="duty-note" v-html="linkFaculty(d.note)"></span></p>
+              </div>
+              <span v-if="d.time" class="duty-time">{{ d.time.replace(/ (AM|PM)/g, '\u00a0$1') }}</span>
+            </li>
+          </ol>
+        </div>
 
         <div v-if="activeRole.footnotes" class="footnotes">
           <p v-for="(f, i) in activeRole.footnotes" :key="i">{{ f }}</p>
         </div>
       </section>
 
+      <div class="side">
       <!-- ER WEEKENDS: WHO INITIATES WHICH STUDY (only shown for AM1 / AM2 weekend roles) -->
       <section v-if="activeRole.initiationTable" class="card table-card">
         <span class="section-eyebrow">ER Weekends</span>
@@ -72,135 +103,166 @@
       </section>
 
       <section class="card exceptions-card">
-        <span class="section-eyebrow">All Shifts</span>
-        <h2 class="card-title">Exceptions — Daytime Assignment OK If</h2>
-        <ol class="duty-list">
-          <li v-for="(e, i) in exceptions" :key="i" class="duty-row">
-            <span class="duty-num">{{ i + 1 }}</span>
-            <div class="duty-text" v-html="e"></div>
-          </li>
-        </ol>
-        <div class="footnotes">
-          <p>When leaving a study for AM subspecialty interpretation you <strong>MUST</strong> leave a study comment and assign the study to the correct subspecialty.</p>
-        </div>
+        <h2 class="side-title">OK to leave for daytime if…</h2>
+        <ul class="rules">
+          <li v-for="(e, i) in exceptions" :key="i" v-html="linkFaculty(e)"></li>
+        </ul>
+        <p class="callout">When leaving a study for AM subspecialty interpretation you <strong>MUST</strong> leave a study comment and assign the study to the correct subspecialty.</p>
       </section>
 
       <section class="card overread-card">
-        <span class="section-eyebrow">All Shifts</span>
-        <h2 class="card-title">Department Overread Policy</h2>
-        <ol class="duty-list">
-          <li v-for="(o, i) in overreadPolicy" :key="i" class="duty-row">
-            <span class="duty-num">{{ i + 1 }}</span>
-            <div class="duty-text">{{ o }}</div>
-          </li>
-        </ol>
+        <h2 class="side-title">Overread requests</h2>
+        <div v-for="o in overreadPolicy" :key="o.who" class="policy">
+          <h3>{{ o.who }}</h3>
+          <ul class="rules">
+            <li v-for="pt in o.points" :key="pt">{{ pt }}</li>
+          </ul>
+        </div>
       </section>
+      </div>
+      </div>
     </div>
   </div>
 </template>
 
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { formatTime, handoffsOf, isWithinWindow, loadRole, saveRole, shiftsOnNow } from '@/shifts'
+import { alertsBlocked, alertsOn, toggleAlerts } from '@/handoffAlerts'
 
-const selected = ref(null)
+// Reopen the role picked earlier this shift
+const selected = ref(loadRole(new Date())?.id ?? null)
+function pick(role) {
+  selected.value = role.id
+  saveRole(role)
+}
 
 const intro = 'Responsibilities include ALL STAT studies from ER, trauma, and inpatient and routine studies called by clinical team.'
 
 /**
- * Each duty may optionally include a `window: { start: 'HH:MM', end: 'HH:MM' }`
- * field (24-hour clock, local time) describing when that specific task is
- * "live." Duties without a `window` are treated as always-active (e.g. open
- * ended tasks like "assist night resident" or "if requested") and are never
- * dimmed.
- *
- * Windows that cross midnight (e.g. 18:30 -> 07:00 for night shifts) are
- * handled automatically by isDutyActive().
+ * Duty fields:
+ *   text     the study or task (headline)
+ *   from     which patients / site it covers
+ *   time     cutoff as worded in the official document
+ *   note     anything else worth knowing
+ *   faculty  who staffs it, in handoff order; `until` is when each hands off
+ *   window   { start, end } 24h local time when the duty is live. Leave it out for
+ *            open-ended tasks ("if requested"), which always count as current.
+ * Windows and handoffs may cross midnight.
  */
+const ER_SCHEDULE = 'https://app.qgenda.com/link/view?linkKey=02d6b9de-20f0-4962-854b-e9014c7ec792'
+const NEURO_SCHEDULE = 'https://app.qgenda.com/link/view?linkKey=8bf0cc5a-626b-4ffe-a04d-7834e5e02ae7'
+// QGenda schedule for each faculty name; names not listed show as plain text
+const FACULTY_LINKS = {
+  'ER Evening': ER_SCHEDULE,
+  'ER Night': ER_SCHEDULE,
+  'AM1': ER_SCHEDULE,
+  'AM2': ER_SCHEDULE,
+  'ER Morning': ER_SCHEDULE,
+  'Neuro Morning': NEURO_SCHEDULE,
+}
+// Link the same faculty where they're mentioned in running text (our own static copy, safe for v-html)
+const linkFaculty = (text) => text
+  .replace(/ER night faculty/gi, `<a href="${ER_SCHEDULE}">$&</a>`)
+  .replace(/neuro (on-call faculty|faculty on call)/gi, `<a href="${NEURO_SCHEDULE}">$&</a>`)
+
+const NIGHT_FACULTY = [
+  { name: 'ER Evening', until: '21:30' },
+  { name: 'ER Night', until: '04:30' },
+  { name: 'ER Morning', until: '07:00' },
+]
+const NIGHT_NEURO_FACULTY = [
+  { name: 'ER Evening', until: '21:30' },
+  { name: 'ER Night', until: '04:30' },
+  { name: 'Neuro Morning', until: '07:00' },
+]
+const AM1_THEN_EVENING = [{ name: 'AM1', until: '14:30' }, { name: 'ER Evening', until: '18:30' }]
+const AM2_THEN_EVENING = [{ name: 'AM2', until: '14:30' }, { name: 'ER Evening', until: '18:30' }]
 
 // ---- Base duty lists (reused directly + combined into the "+" sections) --
 
 const trieveDuties = [
-  { text: 'UH Inpatient CT Chest, Abdomen/Pelvis (including CTA)', time: 'until 6:30 PM', window: { start: '16:30', end: '18:30' } },
-  { text: 'UH Neuro: ER, Trauma, and Inpatient CT', time: 'until 6:30 PM', window: { start: '16:30', end: '18:30' } },
-  { text: 'UH MRI Cord Compression and MRI Stroke Limited Protocol', time: 'until 6:30 PM', window: { start: '16:30', end: '18:30' } },
-  { text: 'UH ICU plain films', time: 'until 9:30 PM', window: { start: '16:30', end: '21:30' } },
-  { text: 'UH Inpatient and Inpatient Pedi plain films', time: 'until 9:30 PM', window: { start: '16:30', end: '21:30' } },
-  { text: 'UH Outside interpretation studies (overreads)', time: 'when called, from 4:30 PM until 6:30 PM', window: { start: '16:30', end: '18:30' } },
-  { text: 'MSRH studies (x-ray, CT, US, & MRI cord compression and MRI stroke limited)', time: 'from 4:30 PM until 6:30 PM', window: { start: '16:30', end: '18:30' } },
-  { text: 'Pavilion studies including all STAT CT and US', note: '(excluding thyroid US)' },
+  { text: 'CT Chest, Abdomen/Pelvis (including CTA)', from: 'UH Inpatient', time: 'until 6:30 PM', window: { start: '16:30', end: '18:30' } },
+  { text: 'CT Neuro', from: 'UH ER, Trauma, Inpatient', time: 'until 6:30 PM', window: { start: '16:30', end: '18:30' } },
+  { text: 'MRI Cord Compression and MRI Stroke Limited Protocol', from: 'UH', time: 'until 6:30 PM', window: { start: '16:30', end: '18:30' } },
+  { text: 'ICU plain films', from: 'UH', time: 'until 9:30 PM', window: { start: '16:30', end: '21:30' } },
+  { text: 'Inpatient plain films', from: 'UH Inpatient, Inpatient Pedi', time: 'until 9:30 PM', window: { start: '16:30', end: '21:30' } },
+  { text: 'Outside interpretation studies (overreads)', from: 'UH', time: 'when called, from 4:30 PM until 6:30 PM', window: { start: '16:30', end: '18:30' } },
+  { text: 'X-ray, CT, US, MRI cord compression and MRI stroke limited', from: 'MSRH', time: 'from 4:30 PM until 6:30 PM', window: { start: '16:30', end: '18:30' } },
+  { text: 'Pavilion studies including all STAT CT and US', note: 'Excluding thyroid US' },
 ]
 
 const triageDuties = [
-  { text: 'ER and Trauma CT Chest, Abdomen/Pelvis (including CTA)', time: 'until 6:30 PM', window: { start: '16:30', end: '18:30' } },
-  { text: 'ER, Trauma, and Inpatient CT MSK (including CTA)', time: 'until 6:30 PM', window: { start: '16:30', end: '18:30' } },
-  { text: 'ER and Trauma Ultrasound', time: 'until 6:30 PM', window: { start: '16:30', end: '18:30' } },
-  { text: 'ER and Trauma Radiographs', time: 'until 6:30 PM', window: { start: '16:30', end: '18:30' } },
+  { text: 'CT Chest, Abdomen/Pelvis (including CTA)', from: 'ER, Trauma', time: 'until 6:30 PM', window: { start: '16:30', end: '18:30' } },
+  { text: 'CT MSK (including CTA)', from: 'ER, Trauma, Inpatient', time: 'until 6:30 PM', window: { start: '16:30', end: '18:30' } },
+  { text: 'Ultrasound', from: 'ER, Trauma', time: 'until 6:30 PM', window: { start: '16:30', end: '18:30' } },
+  { text: 'Radiographs', from: 'ER, Trauma', time: 'until 6:30 PM', window: { start: '16:30', end: '18:30' } },
   { text: 'Emergent Fluoroscopy and Nuclear Medicine Studies', time: 'until 6:30 PM', window: { start: '16:30', end: '18:30' } },
-  { text: 'Pavilion studies including all STAT CT and US', note: '(excluding thyroid US)' },
+  { text: 'Pavilion studies including all STAT CT and US', note: 'Excluding thyroid US' },
 ]
 
 const weekend1Duties = [
-  { text: 'ALL (STAT and non-STAT) Inpatient Pediatric Radiographs', time: 'until last modified 8:00 AM', note: '(AM2 Faculty)', window: { start: '07:00', end: '08:00' } },
-  { text: 'ER and Trauma CT Chest, Abdomen/Pelvis (including CTA)', time: 'until 6:30 PM', note: '(AM1 Faculty until 2:30 PM, then ER Evening Faculty until 6:30 PM)', window: { start: '07:00', end: '18:30' } },
-  { text: 'ER, Trauma, and Inpatient CT MSK (including CTA)', time: 'until 6:30 PM', note: '(AM1 Faculty until 2:30 PM, then ER Evening Faculty until 6:30 PM)', window: { start: '07:00', end: '18:30' } },
-  { text: 'ER, Trauma, and Inpatient Ultrasound', time: 'until 6:30 PM', note: '(AM1 Faculty until 2:30 PM, then ER Evening Faculty until 6:30 PM)', window: { start: '07:00', end: '18:30' } },
-  { text: 'Emergent Fluoro and Nuclear Medicine Studies', time: 'until 6:30 PM', note: '(AM1 Faculty until 2:30 PM, then ER Evening Faculty until 6:30 PM)', window: { start: '07:00', end: '18:30' } },
-  { text: 'Outside Read Interpretations', time: 'when called, until 6:30 PM', note: '(AM1 Faculty until 2:30 PM, then ER Evening Faculty until 6:30 PM)', window: { start: '07:00', end: '18:30' } },
-  { text: 'Inpatient CT Chest, Abdomen/Pelvis (including CTA)', time: '2:30 PM – 6:30 PM', note: '(ER Evening Faculty)', window: { start: '14:30', end: '18:30' } },
+  { text: 'Pediatric Radiographs: ALL, STAT and non-STAT', from: 'Inpatient', time: 'until last modified 8:00 AM', faculty: [{ name: 'AM2', until: '08:00' }], window: { start: '07:00', end: '08:00' } },
+  { text: 'CT Chest, Abdomen/Pelvis (including CTA)', from: 'ER, Trauma', time: 'until 6:30 PM', faculty: AM1_THEN_EVENING, window: { start: '07:00', end: '18:30' } },
+  { text: 'CT MSK (including CTA)', from: 'ER, Trauma, Inpatient', time: 'until 6:30 PM', faculty: AM1_THEN_EVENING, window: { start: '07:00', end: '18:30' } },
+  { text: 'Ultrasound', from: 'ER, Trauma, Inpatient', time: 'until 6:30 PM', faculty: AM1_THEN_EVENING, window: { start: '07:00', end: '18:30' } },
+  { text: 'Emergent Fluoro and Nuclear Medicine Studies', time: 'until 6:30 PM', faculty: AM1_THEN_EVENING, window: { start: '07:00', end: '18:30' } },
+  { text: 'Outside Read Interpretations', time: 'when called, until 6:30 PM', faculty: AM1_THEN_EVENING, window: { start: '07:00', end: '18:30' } },
+  { text: 'CT Chest, Abdomen/Pelvis (including CTA)', from: 'Inpatient', time: '2:30 PM – 6:30 PM', faculty: [{ name: 'ER Evening', until: '18:30' }], window: { start: '14:30', end: '18:30' } },
 ]
 
 const weekend2Duties = [
-  { text: 'Inpatient Pediatric Radiographs', time: 'starts 8:00 AM (last modified) until 6:30 PM', note: '(AM2 Faculty until 2:30 PM, then ER Evening Faculty until 6:30 PM)', window: { start: '08:00', end: '18:30' } },
-  { text: 'Inpatient Radiographs', time: 'until last modified 2:30 PM', note: '(AM2 Faculty)', window: { start: '07:00', end: '14:30' } },
-  { text: 'ALL (STAT and non-STAT) ICU Radiographs', time: 'until last modified 2:30 PM', note: '(AM2 Faculty)', window: { start: '07:00', end: '14:30' } },
-  { text: 'ER and Trauma Radiographs', time: 'starts 12:00 PM (last modified) until 6:30 PM', note: '(AM2 Faculty until 2:30 PM, then ER Evening Faculty until 6:30 PM)', window: { start: '12:00', end: '18:30' } },
-  { text: 'Inpatient CT Chest, Abdomen/Pelvis (including CTA)', time: 'until 2:30 PM', note: '(AM1 Faculty)', window: { start: '07:00', end: '14:30' } },
-  { text: 'ER, Trauma, and Inpatient CT Neuro', time: 'starts 2:30 PM until 6:30 PM', note: '(ER Evening Faculty)', window: { start: '14:30', end: '18:30' } },
-  { text: 'MRI Cord Compression and MRI Stroke Limited Protocol', time: 'starts 2:30 PM until 6:30 PM', note: '(ER Evening Faculty)', window: { start: '14:30', end: '18:30' } },
+  { text: 'Pediatric Radiographs', from: 'Inpatient', time: 'starts 8:00 AM (last modified) until 6:30 PM', faculty: AM2_THEN_EVENING, window: { start: '08:00', end: '18:30' } },
+  { text: 'Radiographs', from: 'Inpatient', time: 'until last modified 2:30 PM', faculty: [{ name: 'AM2', until: '14:30' }], window: { start: '07:00', end: '14:30' } },
+  { text: 'ICU Radiographs: ALL, STAT and non-STAT', time: 'until last modified 2:30 PM', faculty: [{ name: 'AM2', until: '14:30' }], window: { start: '07:00', end: '14:30' } },
+  { text: 'Radiographs', from: 'ER, Trauma', time: 'starts 12:00 PM (last modified) until 6:30 PM', faculty: AM2_THEN_EVENING, window: { start: '12:00', end: '18:30' } },
+  { text: 'CT Chest, Abdomen/Pelvis (including CTA)', from: 'Inpatient', time: 'until 2:30 PM', faculty: [{ name: 'AM1', until: '14:30' }], window: { start: '07:00', end: '14:30' } },
+  { text: 'CT Neuro', from: 'ER, Trauma, Inpatient', time: 'starts 2:30 PM until 6:30 PM', faculty: [{ name: 'ER Evening', until: '18:30' }], window: { start: '14:30', end: '18:30' } },
+  { text: 'MRI Cord Compression and MRI Stroke Limited Protocol', time: 'starts 2:30 PM until 6:30 PM', faculty: [{ name: 'ER Evening', until: '18:30' }], window: { start: '14:30', end: '18:30' } },
   { text: 'Assist ER Weekend 1', time: 'until 6:30 PM', window: { start: '07:00', end: '18:30' } },
 ]
 
 const weekend3Duties = [
-  { text: 'ALL STAT and non-STAT MSRH ACC and Inpatient CT Chest, Abdomen/Pelvis, and Neuro (including CTA)', time: 'until 6:30 PM', window: { start: '07:00', end: '18:30' } },
-  { text: 'ALL STAT and non-STAT MSRH ACC and Inpatient plain film and CT MSK (including CTA)', time: 'until 6:30 PM', window: { start: '07:00', end: '18:30' } },
-  { text: 'ALL STAT and non-STAT MSRH ACC and Inpatient Radiographs', time: 'until 6:30 PM', window: { start: '07:00', end: '18:30' } },
-  { text: 'ALL STAT and non-STAT MSRH ACC and Inpatient Ultrasound', time: 'until 6:30 PM', window: { start: '07:00', end: '18:30' } },
-  { text: 'MSRH MRI Cord Compression', time: 'until 6:30 PM', window: { start: '07:00', end: '18:30' } },
-  { text: 'Assist UH Neuro weekend residents', time: '7:00 AM – 11:30 AM', note: '(send to Neuro on-call faculty)', window: { start: '07:00', end: '11:30' } },
+  { text: 'CT Chest, Abdomen/Pelvis, and Neuro (including CTA): ALL, STAT and non-STAT', from: 'MSRH ACC, Inpatient', time: 'until 6:30 PM', window: { start: '07:00', end: '18:30' } },
+  { text: 'Plain film and CT MSK (including CTA): ALL, STAT and non-STAT', from: 'MSRH ACC, Inpatient', time: 'until 6:30 PM', window: { start: '07:00', end: '18:30' } },
+  { text: 'Radiographs: ALL, STAT and non-STAT', from: 'MSRH ACC, Inpatient', time: 'until 6:30 PM', window: { start: '07:00', end: '18:30' } },
+  { text: 'Ultrasound: ALL, STAT and non-STAT', from: 'MSRH ACC, Inpatient', time: 'until 6:30 PM', window: { start: '07:00', end: '18:30' } },
+  { text: 'MRI Cord Compression', from: 'MSRH', time: 'until 6:30 PM', window: { start: '07:00', end: '18:30' } },
+  { text: 'Assist UH Neuro weekend residents', time: '7:00 AM – 11:30 AM', note: 'Send to Neuro on-call faculty', window: { start: '07:00', end: '11:30' } },
   { text: 'Do NOT read outpatient STAT or non-STAT' },
   { text: 'Assist UH ER 1 and 2 residents', time: '11:30 AM – 6:30 PM', window: { start: '11:30', end: '18:30' } },
-  { text: 'Any request for MRI reads should be directed as follows', note: 'MSRH MRI body → body faculty on call; Neuro studies → neuro faculty on call (except cord compression and limited stroke studies); MRI MSK → MSK faculty on call' },
+  { text: 'Any request for MRI reads should be directed as follows', note: 'MSRH MRI body → body faculty on call\nNeuro studies → neuro faculty on call (except cord compression and limited stroke studies)\nMRI MSK → MSK faculty on call' },
 ]
 
 const nights1Duties = [
-  { text: 'ER, Trauma and Inpatient CT Neuro', time: 'until 7:00 AM', note: '(ER Evening Faculty until 9:30 PM, then ER Night Faculty until 4:30 AM, then Neuro Morning Faculty until 7:00 AM; code strokes 4:30–7:00 AM go to ER Night Faculty)', window: { start: '18:30', end: '07:00' } },
-  { text: 'ER and Trauma Radiographs', time: 'until 7:00 AM', note: '(ER Evening Faculty until 9:30 PM, then ER Night Faculty until 4:30 AM, then ER Morning Faculty until 7:00 AM)', window: { start: '18:30', end: '07:00' } },
-  { text: 'ICU and inpatient Radiographs', time: 'until last modified 4:30 AM', note: '(ER Evening Faculty until 9:30 PM, then ER Night Faculty until 4:30 AM)', window: { start: '18:30', end: '04:30' } },
+  { text: 'CT Neuro', from: 'ER, Trauma, Inpatient', time: 'until 7:00 AM', faculty: NIGHT_NEURO_FACULTY, note: 'Code strokes 4:30–7:00 AM go to ER Night Faculty', window: { start: '18:30', end: '07:00' } },
+  { text: 'Radiographs', from: 'ER, Trauma', time: 'until 7:00 AM', faculty: NIGHT_FACULTY, window: { start: '18:30', end: '07:00' } },
+  { text: 'Radiographs', from: 'ICU, Inpatient', time: 'until last modified 4:30 AM', faculty: NIGHT_FACULTY.slice(0, 2), window: { start: '18:30', end: '04:30' } },
   { text: 'MRI Cord Compression Protocol', time: 'until 7:00 AM', window: { start: '18:30', end: '07:00' } },
-  { text: 'Emergent nuclear medicine studies', note: 'if requested' },
+  { text: 'Emergent nuclear medicine studies', time: 'if requested' },
   { text: 'Assist UH ER Nights 2' },
 ]
 
 const nights2Duties = [
-  { text: 'ER, Trauma, and Inpatient CT Chest, Abdomen/Pelvis (including CTA)', time: 'until 7:00 AM', note: '(ER Evening Faculty until 9:30 PM, then ER Night Faculty until 4:30 AM, then ER Morning Faculty until 7:00 AM)', window: { start: '18:30', end: '07:00' } },
-  { text: 'ER, Trauma, and Inpatient CT MSK (including CTA)', time: 'until 7:00 AM', note: '(ER Evening Faculty until 9:30 PM, then ER Night Faculty until 4:30 AM, then ER Morning Faculty until 7:00 AM)', window: { start: '18:30', end: '07:00' } },
-  { text: 'ER and Trauma Ultrasound', time: 'until 7:00 AM', note: '(ER Evening Faculty until 9:30 PM, then ER Night Faculty until 4:30 AM, then ER Morning Faculty until 7:00 AM)', window: { start: '18:30', end: '07:00' } },
-  { text: 'Emergent fluoroscopy studies', note: 'if requested' },
+  { text: 'CT Chest, Abdomen/Pelvis (including CTA)', from: 'ER, Trauma, Inpatient', time: 'until 7:00 AM', faculty: NIGHT_FACULTY, window: { start: '18:30', end: '07:00' } },
+  { text: 'CT MSK (including CTA)', from: 'ER, Trauma, Inpatient', time: 'until 7:00 AM', faculty: NIGHT_FACULTY, window: { start: '18:30', end: '07:00' } },
+  { text: 'Ultrasound', from: 'ER, Trauma', time: 'until 7:00 AM', faculty: NIGHT_FACULTY, window: { start: '18:30', end: '07:00' } },
+  { text: 'Emergent fluoroscopy studies', time: 'if requested' },
   { text: 'Assist UH ER Nights 1' },
 ]
 
 const nights3Duties = [
-  { text: 'MSRH ER and Inpatient CT Chest, Abdomen/Pelvis, and Neuro (including CTA)', time: 'until 7:00 AM', window: { start: '18:30', end: '07:00' } },
-  { text: 'MSRH ER and Inpatient MSK (including CTA)', time: 'until 7:00 AM', window: { start: '18:30', end: '07:00' } },
-  { text: 'MSRH ER and Inpatient Radiographs', time: 'until 7:00 AM', window: { start: '18:30', end: '07:00' } },
-  { text: 'MSRH ER and Inpatient Ultrasound', time: 'until 7:00 AM', window: { start: '18:30', end: '07:00' } },
-  { text: 'MSRH MRI Cord Compression Protocol', time: 'until 7:00 AM', window: { start: '18:30', end: '07:00' } },
-  { text: 'UH Inpatient Radiographs', time: 'until 4:30 AM', note: '(ER Evening Faculty until 9:30 PM, then ER Night Faculty until 4:30 AM, then ER Morning Faculty until 7:00 AM)', window: { start: '18:30', end: '04:30' } },
-  { text: 'UH Inpatient Ultrasound', time: 'until 4:30 AM', note: '(ER Evening Faculty until 9:30 PM, then ER Night Faculty until 4:30 AM, then ER Morning Faculty until 7:00 AM)', window: { start: '18:30', end: '04:30' } },
-  { text: 'UH outside interpretation studies (overreads)', time: '6:30 PM – 7:00 AM', note: '(ER Evening Faculty until 9:30 PM, then ER Night Faculty until 4:30 AM, then ER Morning Faculty until 7:00 AM)', window: { start: '18:30', end: '07:00' } },
-  { text: 'Triage and fully review ALL exams deferred for AM subspecialty read', note: 'for critical or acute findings' },
-  { text: 'Manage / decompress the shared list once caught up', note: 'pick up ANY unread CT, Ultrasound, or Radiograph' },
-  { text: 'Nightly goal', note: 'last modified time to resident draft turnaround ≈ 1.5 hours' },
+  { text: 'CT Chest, Abdomen/Pelvis, and Neuro (including CTA)', from: 'MSRH ER, Inpatient', time: 'until 7:00 AM', window: { start: '18:30', end: '07:00' } },
+  { text: 'MSK (including CTA)', from: 'MSRH ER, Inpatient', time: 'until 7:00 AM', window: { start: '18:30', end: '07:00' } },
+  { text: 'Radiographs', from: 'MSRH ER, Inpatient', time: 'until 7:00 AM', window: { start: '18:30', end: '07:00' } },
+  { text: 'Ultrasound', from: 'MSRH ER, Inpatient', time: 'until 7:00 AM', window: { start: '18:30', end: '07:00' } },
+  { text: 'MRI Cord Compression Protocol', from: 'MSRH', time: 'until 7:00 AM', window: { start: '18:30', end: '07:00' } },
+  { text: 'Radiographs', from: 'UH Inpatient', time: 'until 4:30 AM', faculty: NIGHT_FACULTY, window: { start: '18:30', end: '04:30' } },
+  { text: 'Ultrasound', from: 'UH Inpatient', time: 'until 4:30 AM', faculty: NIGHT_FACULTY, window: { start: '18:30', end: '04:30' } },
+  { text: 'Outside interpretation studies (overreads)', from: 'UH', time: '6:30 PM – 7:00 AM', faculty: NIGHT_FACULTY, window: { start: '18:30', end: '07:00' } },
+  { text: 'Triage and fully review ALL exams deferred for AM subspecialty read', note: 'For critical or acute findings' },
+  { text: 'Manage / decompress the shared list once caught up', note: 'Pick up ANY unread CT, Ultrasound, or Radiograph' },
+  { text: 'Nightly goal', note: 'Last modified time to resident draft turnaround ≈ 1.5 hours' },
 ]
 
 const roles = [
@@ -277,18 +339,24 @@ const roles = [
 ]
 
 const exceptions = [
-  'Inpatient CT Chest, Abdomen/Pelvis for <span class="hl hl-metastatic">metastatic workup</span> — however, must fully <span class="hl hl-metastatic">review for acute findings</span>; dictate if any are found.',
-  'ER, Trauma, or Inpatient CT MSK with a <span class="hl hl-fracture">KNOWN fracture</span>.',
-  '<span class="hl hl-msk">Inpatient MSK plain films</span> of any priority — no longer within scope of the UH ER rotation.',
-  'STAT <span class="hl hl-critical">Inpatient CT</span> without a <span class="hl hl-critical">critical indication</span>.',
-  'Routine studies <span class="hl hl-readifcalled">must be read if called</span> by the clinician.',
-  'OR Surgical Radiographs <span class="hl hl-readifcalled">must be read if called</span> — promptly <span class="hl hl-notify">notify ER night faculty</span> for final read.',
+  'Inpatient CT Chest, Abdomen/Pelvis for <span class="hl">metastatic workup</span> — however, must fully <span class="hl hl-must">review for acute findings</span>; dictate if any are found.',
+  'ER, Trauma, or Inpatient CT MSK with a <span class="hl">KNOWN fracture</span>.',
+  '<span class="hl">Inpatient MSK plain films</span> of any priority — no longer within scope of the UH ER rotation.',
+  'STAT <span class="hl">Inpatient CT</span> without a <span class="hl">critical indication</span>.',
+  'Routine studies <span class="hl hl-must">must be read if called</span> by the clinician.',
+  'OR Surgical Radiographs <span class="hl hl-must">must be read if called</span> — promptly <span class="hl hl-must">notify ER night faculty</span> for final read.',
 ]
 
 const overreadPolicy = [
-  'Read ALL overread requests from trauma — no exceptions.',
-  'If someone other than trauma is requesting an overread, only read the study if: 1) there is an available copy of the outside report, AND 2) there is an appropriate indication for an overread (i.e. the provider thinks the outside report is wrong).',
-  'Otherwise, offer to rescan the patient and compare with the outside images, OR defer to your specific faculty on whether they\u2019ll overread it (i.e. give the provider the faculty\u2019s number to contact directly).',
+  { who: 'Trauma asks', points: ['Read ALL overread requests, no exceptions.'] },
+  { who: 'Anyone else asks: read only if both are true', points: [
+    'There is an available copy of the outside report.',
+    'There is an appropriate indication for an overread (i.e. the provider thinks the outside report is wrong).',
+  ] },
+  { who: 'Otherwise, do one of these', points: [
+    'Offer to rescan the patient and compare with the outside images.',
+    'Defer to your specific faculty on whether they\u2019ll overread it (i.e. give the provider the faculty\u2019s number to contact directly).',
+  ] },
 ]
 
 const activeRole = computed(() => roles.find(r => r.id === selected.value))
@@ -305,12 +373,12 @@ onUnmounted(() => {
   if (timer) clearInterval(timer)
 })
 
-function toMinutes(hhmm) {
-  const [h, m] = hhmm.split(':').map(Number)
-  return h * 60 + m
-}
-
-const nowMinutes = computed(() => now.value.getHours() * 60 + now.value.getMinutes())
+// Roles on shift right now come first; the rest keep their order.
+const onNow = computed(() => new Set(shiftsOnNow(now.value).flatMap(s => s.roles)))
+const sortedRoles = computed(() => [
+  ...roles.filter(r => onNow.value.has(r.id)),
+  ...roles.filter(r => !onNow.value.has(r.id)),
+])
 
 const nowLabel = computed(() =>
   now.value.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
@@ -319,25 +387,41 @@ const nowLabel = computed(() =>
 // Returns true if `duty` is currently within its active window.
 // Duties with no `window` are always considered active (never dimmed).
 function isDutyActive(duty) {
-  if (!duty.window) return true
-  const start = toMinutes(duty.window.start)
-  const end = toMinutes(duty.window.end)
-  const n = nowMinutes.value
-
-  if (start === end) return true // degenerate/all-day window, treat as active
-
-  if (start < end) {
-    // Normal same-day window, e.g. 07:00 -> 18:30
-    return n >= start && n < end
-  }
-  // Overnight window that wraps past midnight, e.g. 18:30 -> 07:00
-  return n >= start || n < end
+  return !duty.window || isWithinWindow(duty.window, now.value)
 }
+
+const roleIsOn = computed(() => onNow.value.has(selected.value))
+
+// While the role is on shift, sort duties by whether they apply right now.
+// Off shift nothing applies yet, so everything stays in one faded list.
+const dutyGroups = computed(() => {
+  const duties = activeRole.value.duties.map((d, i) => ({ ...d, num: i + 1 }))
+  if (!roleIsOn.value) return [{ title: 'All duties', duties, dim: true }]
+  const shift = shiftsOnNow(now.value).find(s => s.roles.includes(selected.value))
+  // A duty that began with the shift can't still be ahead (and equal times would mean all day)
+  const isLater = d => d.window.start !== shift.start && isWithinWindow({ start: shift.start, end: d.window.start }, now.value)
+  const inactive = duties.filter(d => !isDutyActive(d))
+  return [
+    { title: 'Yours right now', duties: duties.filter(isDutyActive) },
+    { title: 'Starts later', duties: inactive.filter(isLater), dim: true },
+    { title: 'Finished for this shift', duties: inactive.filter(d => !isLater(d)), dim: true },
+  ].filter(g => g.duties.length)
+})
+
+// The faculty covering this duty right now, or undefined when it isn't live
+function facultyNow(duty) {
+  if (!roleIsOn.value || !isDutyActive(duty)) return undefined
+  return duty.faculty.find((f, i) =>
+    isWithinWindow({ start: duty.faculty[i - 1]?.until ?? duty.window.start, end: f.until }, now.value))
+}
+
+const handoffs = computed(() => handoffsOf(activeRole.value.duties))
 </script>
 
 <style scoped>
 .responsibilities-directory {
-  padding: 20px;
+  width: 100%;
+  padding: 0 0 20px;
   font-family: 'Inter', sans-serif;
 }
 
@@ -399,6 +483,18 @@ function isDutyActive(duty) {
   transition: border-color 0.15s, background 0.15s;
 }
 
+.selector-card--now { border-color: var(--accent); background: var(--accent-glow); }
+.now-badge {
+  align-self: flex-start;
+  margin-top: 4px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--bg-base);
+  font-size: 11px;
+  font-weight: 600;
+}
+
 .selector-card:hover {
   border-color: var(--accent);
   background: var(--bg-raised);
@@ -411,24 +507,20 @@ function isDutyActive(duty) {
   font-family: 'JetBrains Mono', monospace;
 }
 
-.role-hours--detail {
-  display: inline-block;
-  margin-bottom: 14px;
-}
-
 /* DETAIL */
 .back-btn {
   background: none;
   border: none;
   color: var(--text-muted);
   font-family: 'Inter', sans-serif;
-  font-size: 13px;
+  font-size: 15px;
   cursor: pointer;
-  padding: 0;
-  margin-bottom: 14px;
+  padding: 6px 0;
   transition: color 0.15s;
 }
 .back-btn:hover { color: var(--accent); }
+
+.detail-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 
 .detail-view {
   display: flex;
@@ -461,119 +553,84 @@ function isDutyActive(duty) {
   margin: 0 0 4px;
 }
 
-.now-indicator {
-  font-size: 11px;
-  color: var(--text-dim);
-  font-family: 'JetBrains Mono', monospace;
-  margin: 0 0 14px;
+.detail-columns { display: grid; gap: 16px; align-items: start; }
+.side { display: grid; gap: 16px; min-width: 0; }
+@media (min-width: 1100px) {
+  .detail-columns { grid-template-columns: minmax(0, 1fr) 400px; }
 }
 
-.now-indicator-hint {
-  font-family: 'Inter', sans-serif;
-  font-style: italic;
-  color: var(--text-dim);
-}
+.duty-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.role-title { font-size: 24px; font-weight: 600; color: var(--text-primary); }
+.role-sub { margin-top: 4px; font-size: 15px; color: var(--text-muted); }
+.clock { padding: 6px 12px; border-radius: 8px; background: var(--bg-raised); font-size: 14px; font-weight: 600; color: var(--text-muted); }
+.clock--on { background: var(--accent); color: var(--bg-base); }
+.scope { margin-top: 12px; font-size: 14px; line-height: 1.5; color: var(--text-muted); }
 
-.duty-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.duty-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 8px 6px;
-  border-radius: 8px;
-  transition: background 0.15s, opacity 0.2s;
-}
-
-.duty-row:hover {
-  background: var(--bg-raised);
-}
-
-/* Time-based dimming: task doesn't apply to the current timeslot.
-   Kept fully readable (not hidden), just visually de-emphasized. */
-.duty-row--dim {
-  opacity: 0.4;
-}
-
-.duty-row--dim:hover {
-  opacity: 0.65;
-}
-
-.duty-num {
-  flex-shrink: 0;
-  width: 18px;
-  height: 18px;
-  border-radius: 5px;
-  background: var(--bg-raised);
-  color: var(--text-dim);
-  font-size: 10px;
-  font-weight: 600;
-  font-family: 'JetBrains Mono', monospace;
-  display: flex;
+.alerts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 14px; font-size: 13.5px; color: var(--text-muted); }
+.alerts-btn {
+  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  margin-top: 1px;
+  gap: 8px;
+  padding: 8px 14px;
+  background: var(--bg-raised);
+  border: 1px solid var(--border-accent);
+  border-radius: 8px;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
 }
+.alerts-btn:hover:enabled { background: var(--bg-hover); border-color: var(--accent); }
+.alerts-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.alerts-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.alerts-btn--on { border-color: var(--accent); background: var(--accent-glow); color: var(--accent-bright); }
+.alerts-btn .ti { font-size: 18px; }
 
-.duty-text {
-  font-size: 13px;
-  color: var(--duty-text);
-  line-height: 1.5;
-}
+.duty-group { margin-top: 24px; }
+.duty-group--dim .duty { opacity: 0.5; transition: opacity 0.15s; }
+.duty-group--dim .duty:hover { opacity: 1; }
+.group-title { padding-bottom: 8px; border-bottom: 1px solid var(--border-light); font-size: 15px; font-weight: 600; color: var(--accent-bright); }
+.group-title span { margin-left: 4px; font-weight: 400; color: var(--text-muted); }
 
-.duty-time {
-  font-weight: 700;
-  color: var(--duty-time);
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 12px;
+.duty-list { list-style: none; }
+.duty {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border);
 }
+.duty:last-child { border-bottom: none; }
+.duty-num { width: 20px; padding-top: 2px; font-size: 14px; color: var(--text-muted); }
+.duty-body { flex: 1 1 260px; min-width: 0; }
+.duty-title { font-size: 17px; font-weight: 600; line-height: 1.35; color: var(--text-primary); }
+.duty-note { color: var(--duty-text); white-space: pre-line; }
+.duty-time { flex: 0 1 190px; padding-top: 2px; font-size: 15px; font-weight: 600; line-height: 1.35; color: var(--duty-time); text-align: right; }
 
-.duty-note {
-  color: var(--duty-note);
-  font-size: 12px;
-  font-style: italic;
-}
-.exceptions-card :deep(.hl) {
-  padding: 1px 5px;
-  border-radius: 4px;
-  font-weight: 600;
-}
+.meta { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 7px; align-items: baseline; margin-top: 6px; font-size: 13.5px; line-height: 1.5; color: var(--text-muted); }
+.meta-label { opacity: 0.75; }
+.faculty { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 7px; }
+.faculty-step { white-space: nowrap; color: inherit; }
+a.faculty-step { text-decoration: underline; text-decoration-color: var(--border-light); text-underline-offset: 3px; }
+.duty-note :deep(a), .rules :deep(a) { color: inherit; text-underline-offset: 3px; }
+.duty-note :deep(a:hover), .rules :deep(a:hover) { color: var(--accent-bright); }
+a.faculty-step:hover { color: var(--accent-bright); text-decoration-color: currentColor; }
+a.faculty-step:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+a.faculty-step--now { text-decoration: none; }
+a.faculty-step--now:hover { background: var(--bg-hover); }
+.faculty-step--now { padding: 3px 9px; border: 1px solid var(--accent); border-radius: 7px; background: var(--accent-glow); font-weight: 600; color: var(--text-primary); }
 
-.exceptions-card :deep(.hl-metastatic) {
-  background: rgba(250, 204, 21, 0.18);
-  color: var(--hl-yellow);
-}
+.side-title { margin-bottom: 12px; font-size: 18px; font-weight: 600; color: var(--text-primary); }
+.rules { padding-left: 18px; font-size: 15px; line-height: 1.5; color: var(--duty-text); }
+.rules li + li { margin-top: 10px; }
+.rules :deep(.hl) { font-weight: 600; color: var(--text-primary); }
+.rules :deep(.hl-must) { color: var(--hl-yellow); }
+.callout { margin-top: 16px; padding: 12px 14px; border: 1px solid var(--hl-yellow); border-radius: 10px; font-size: 15px; line-height: 1.5; color: var(--text-primary); }
+.policy + .policy { margin-top: 16px; }
+.policy h3 { margin-bottom: 6px; font-size: 15px; font-weight: 600; color: var(--text-primary); }
 
-.exceptions-card :deep(.hl-fracture) {
-  background: rgba(248, 113, 113, 0.18);
-  color: var(--hl-red);
-}
-
-.exceptions-card :deep(.hl-msk) {
-  background: rgba(45, 212, 191, 0.18);
-  color: var(--hl-teal);
-}
-
-.exceptions-card :deep(.hl-critical) {
-  background: rgba(248, 113, 113, 0.18);
-  color: var(--hl-rose);
-}
-
-.exceptions-card :deep(.hl-readifcalled) {
-  background: rgba(74, 222, 128, 0.18);
-  color: var(--hl-green);
-}
-
-.exceptions-card :deep(.hl-notify) {
-  background: rgba(167, 139, 250, 0.18);
-  color: var(--hl-violet);
+@media (max-width: 640px) {
+  .duty-time { flex-basis: 100%; padding-left: 34px; text-align: left; }
 }
 
 .footnotes {
@@ -590,11 +647,6 @@ function isDutyActive(duty) {
   color: var(--text-dim);
   margin: 0;
   line-height: 1.5;
-}
-
-.exceptions-card .card-title,
-.overread-card .card-title {
-  font-size: 14px;
 }
 
 /* TABLE (ER Weekends: Who Initiates Which Study) */

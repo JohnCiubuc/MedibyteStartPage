@@ -6,6 +6,8 @@
       type="text"
       placeholder="Search the web, filter modules, or just let Loose (Bang)…"
       autofocus
+      ref="input"
+      @keydown.esc="clear"
     />
     <button class="search-btn" type="submit" aria-label="Search">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none"
@@ -39,18 +41,26 @@
 
 <script setup>
 import { ref, watch } from 'vue'
+import { contactSearchUrl } from '@/contactSearch'
 
 const emit = defineEmits(['queryChanged'])
 
 const query    = ref('')
 const showHelp = ref(false)
+const input    = ref(null)
+
+function clear() {
+  query.value = ''
+  input.value.focus()
+}
+defineExpose({ clear })
 
 watch(query, (val) => {
   emit('queryChanged', val)
 })
 
 const bangs = [
-  { prefix: 'c',  label: 'Contacts',               example: 'c Ciubuc',       url: q => `https://app.qgenda.com/OnCallSearch/68e7ce6d-aae2-453b-bc2e-01918097b1f5?isFromLandingPage=true&searchString=${q}`},
+  { prefix: 'c',  label: 'Contacts',               example: 'c Ciubuc',       url: contactSearchUrl},
   { prefix: 'e',  label: 'eAnatomy Modules',               example: 'e abdomen',      url: q => `https://www.imaios.com/en/imaios-search/(search_text)/${q}/(category)/human/(type)/anatomy-modules/(page)/1` },
   { prefix: 'g',  label: 'Google Scholar',               example: 'g HCC treatment 2026',       url: q => `https://scholar.google.com/scholar?q=${q} `},
   { prefix: 'm',  label: 'MRI Safety Search',               example: 'm ivc filter',      url: q => `https://www.mrisafety.com/TMDL_list.php?qs=${q}&criteria=or&orderby=alist_description` },
@@ -89,7 +99,7 @@ function onSubmit() {
 .search-wrapper {
   position: relative;
   width: 100%;
-  max-width: 580px;
+  max-width: 720px;
   /* margin-bottom: 4px; */
 
   margin-left: auto;
@@ -98,18 +108,18 @@ function onSubmit() {
 
 .search-input {
   width: 100%;
-  background: var(--bg-surface);
-  border: 1px solid var(--border);
+  background: var(--bg-raised);
+  border: 1px solid var(--text-muted);
   color: var(--text-primary);
   font-family: 'Inter', sans-serif;
-  font-size: 15px;
-  padding: 13px 52px 13px 20px;
+  font-size: 16px;
+  padding: 15px 52px 15px 20px;
   border-radius: 10px;
   outline: none;
   transition: border-color 0.2s, box-shadow 0.2s;
 }
 
-.search-input::placeholder { color: var(--text-dim); }
+.search-input::placeholder { color: var(--text-primary); opacity: 0.7; }
 
 .search-input:focus {
   border-color: var(--accent);
@@ -124,7 +134,7 @@ function onSubmit() {
   background: none;
   border: none;
   cursor: pointer;
-  color: var(--text-muted);
+  color: var(--accent-bright);
   display: flex;
   align-items: center;
   padding: 4px;
@@ -142,11 +152,11 @@ function onSubmit() {
 }
 
 .hint {
-  font-size: 8px;
-  color: var(--text-dim);
+  font-size: 11px;
+  color: var(--text-muted);
   font-family: 'JetBrains Mono', monospace;
   text-align: center;
-  margin-top: -10px;
+  margin-top: -6px;
 }
 
 .learn-more {
@@ -154,7 +164,7 @@ function onSubmit() {
   border: none;
   color: var(--accent);
   font-family: 'JetBrains Mono', monospace;
-  font-size: 10px;
+  font-size: 11px;
   cursor: pointer;
   padding: 0;
   margin-left: 4px;

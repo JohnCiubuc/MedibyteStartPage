@@ -24,7 +24,7 @@ export default {
   },
   async mounted() {
     try {
-      const res = await fetch('https://medibyte.app/api/wet-read/visit')
+      const res = await fetch('https://thewetread.com/api/wet-read/visit')
       if (!res.ok) throw new Error()
       const data = await res.json()
       this.visitCount = data.data.up_count

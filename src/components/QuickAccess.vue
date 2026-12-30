@@ -1,9 +1,9 @@
 <template>
-  <section class="quick-access">
+  <section v-show="filteredTiles.length" class="quick-access">
     <span class="section-eyebrow">Quick Access</span>
-    <div class="tiles-row">
+    <div class="tiles-grid">
       <a
-        v-for="tile in tiles"
+        v-for="tile in filteredTiles"
         :key="tile.label"
         :href="tile.url"
         class="tile"
@@ -18,16 +18,18 @@
 </template>
 
 <script setup>
-defineProps({
+import { computed } from 'vue'
+import { filterTiles } from '@/filterTiles'
+
+const props = defineProps({
   tiles: { type: Array, required: true },
+  filter: { type: String, default: '' },
 })
+const filteredTiles = computed(() => filterTiles(props.tiles, props.filter))
 </script>
 
 <style scoped>
-.quick-access {
-  width: 85%;
-  margin: 4px;
-}
+.quick-access { width: 100%; }
 
 .section-eyebrow {
   display: block;
@@ -40,89 +42,5 @@ defineProps({
   margin-bottom: 12px;
 }
 
-.tiles-row {
-  display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 32px;
-}
-
-@media (max-width: 600px) {
-  .tiles-row {
-    grid-template-columns: repeat(2, 1fr);
-  }
-}
-/* Tighten filter input label on short screens */
-/* @media (max-height: 800px) { */
-/*   .card-header { margin-bottom: 10px; } */
-/*   .section-eyebrow { margin-bottom: 2px; } */
-/* } */
-
-/* @media (max-height: 620px) { */
-/*   .card-header { margin-bottom: 6px; } */
-/*   .group-filter { padding: 5px 10px; font-size: 11px; } */
-/* } */
-
-.tile {
-  flex: 0 0 auto;
-  width: var(--tile-width);
-  gap: var(--tile-gap);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-decoration: none;
-}
-
-.tile-icon {
-
-  width: var(--tile-icon-size);
-  height: var(--tile-icon-size);
-  font-size: var(--tile-icon-font);
-  /* background: var(--bg-raised); */
-  /* background: #2e3952; */
-  /* border: 1px solid var(--border); */
-  /* border-radius: 14px; */
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: background 0.18s, border-color 0.18s, transform 0.15s, box-shadow 0.18s;
-  position: relative;
-  overflow: hidden;
-}
-
-.tile-icon::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  /* background: linear-gradient(135deg, rgba(255,255,255,0.04) 0%, transparent 60%); */
-  border-radius: 14px;
-}
-
-.tile:hover .tile-icon {
-  /* background: var(--bg-hover); */
-  border-color: var(--border-light);
-  transform: translateY(-2px);
-  box-shadow: 0 6px 20px var(--shadow);
-}
-
-.tile-label {
-  font-size: 10.5px;
-  font-weight: 400;
-  color: var(--text-muted);
-  text-align: center;
-  line-height: 1.3;
-  max-width: 90px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  transition: color 0.18s;
-}
-
-.tile:hover .tile-label { color: var(--text-primary); }
-.tile-img {
-  width: 80%;
-  height: 80%;
-  object-fit: contain;
-  border-radius: 14px;
-}
-
+.tile-img { border-radius: 14px; }
 </style>

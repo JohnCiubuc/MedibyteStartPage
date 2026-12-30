@@ -300,7 +300,7 @@ const filtered = computed(() => {
 async function fetchCases() {
   try {
     loading.value = true
-    const response = await fetch('https://medibyte.app/api/wet-read/cases')
+    const response = await fetch('https://thewetread.com/api/wet-read/cases')
     const data = await response.json()
     if (data.success) {
       cases.value = data.cases
@@ -338,7 +338,7 @@ async function submitCase() {
   }
 
   try {
-    const response = await fetch('https://medibyte.app/api/wet-read/submit-case', {
+    const response = await fetch('https://thewetread.com/api/wet-read/submit-case', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ 

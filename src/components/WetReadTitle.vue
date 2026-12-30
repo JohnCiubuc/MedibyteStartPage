@@ -1,7 +1,7 @@
 <template>
-  <div class="title-band" :class="{ lit: isLit }">
+  <div class="title-band" :class="{ lit: isLit, slim: currentMode !== 'quickaccess' }">
     <div class="content">
-      <div class="mark-wrap" ref="markRef">
+      <div class="mark-wrap">
         <svg class="mark" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
           <defs>
             <radialGradient id="wr-glow" cx="50%" cy="50%" r="50%">
@@ -36,14 +36,11 @@
       </div>
 
       <div class="main-content">
-        <nav class="mode-tabs" aria-label="Site mode">
+        <!-- Home has its own large cards for these pages -->
+        <nav v-if="currentMode !== 'quickaccess'" class="mode-tabs" aria-label="Site mode">
           <button class="mode-tab" :class="{ active: currentMode === 'quickaccess' }" @click="$emit('modeChange', 'quickaccess')" aria-current="currentMode === 'quickaccess' ? 'page' : undefined">
             <!-- <span class="tab-dot" aria-hidden="true" /> -->
-            QUICK ACCESS
-          </button>
-          <button class="mode-tab" :class="{ active: currentMode === 'followup' }" @click="$emit('modeChange', 'followup')" aria-current="currentMode === 'followup' ? 'page' : undefined">
-            <!-- <span class="tab-dot" aria-hidden="true" /> -->
-            REMIND ME
+            HOME
           </button>
           <button class="mode-tab" :class="{ active: currentMode === 'phone' }" @click="$emit('modeChange', 'phone')" aria-current="currentMode === 'phone' ? 'page' : undefined">
             <!-- <span class="tab-dot" aria-hidden="true" /> -->
@@ -72,13 +69,6 @@
       </div>
     </div>
   </div>
-
-  <Teleport to="body">
-    <div v-if="hasPinged" class="wr-ping-portal" aria-hidden="true" :style="{ '--ping-x': pingX + 'px', '--ping-y': pingY + 'px' }">
-      <div class="wr-ping-ring wr-ping-ring-1" />
-      <div class="wr-ping-ring wr-ping-ring-2" />
-    </div>
-  </Teleport>
 </template>
 
 <script setup>
@@ -94,10 +84,6 @@ const props = defineProps({
 defineEmits(['modeChange'])
 
 const isLit    = ref(false)
-const hasPinged = ref(false)
-const pingX    = ref(0)
-const pingY    = ref(0)
-const markRef  = ref(null)
 const displayTime = ref('')
 let clockId = null
 
@@ -122,15 +108,6 @@ onMounted(() => {
   requestAnimationFrame(() => {
     setTimeout(() => {
       isLit.value = true
-      setTimeout(() => {
-        // Measure the logo's center in viewport coordinates at fire time
-        if (markRef.value) {
-          const rect = markRef.value.getBoundingClientRect()
-          pingX.value = Math.round(rect.left + rect.width / 2)
-          pingY.value = Math.round(rect.top  + rect.height / 2)
-        }
-        hasPinged.value = true
-      }, 1150)
     }, 60)
   })
 })
@@ -161,7 +138,7 @@ onUnmounted(() => {
   gap: 0.5rem;
   padding: 0.5rem 1rem;
   width: 100%;
-  max-width: 1400px;
+  max-width: 800px;
   margin: 0 auto;
 }
 .main-content {
@@ -230,14 +207,13 @@ onUnmounted(() => {
 /* ---------- Mode tabs ---------- */
 
 .mode-tabs {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 0.4em;
   opacity: 0;
   transform: translateY(4px);
   transition: opacity 0.6s ease 0.3s, transform 0.6s ease 0.3s;
-  max-width: 400px;
-  margin-inline: auto;
 }
 .lit .mode-tabs { opacity: 1; transform: translateY(0); }
 
@@ -253,13 +229,13 @@ onUnmounted(() => {
   background: var(--hairline-faint);
   border: 1px solid var(--hairline);
   border-radius: 4px;
-  padding: 0.3em 0.75em 0.3em 0.6em;
+  padding: 0.6em 0.9em;
   cursor: pointer;
 
   font-family: 'JetBrains Mono', 'SF Mono', Menlo, monospace;
   font-size: 0.78rem;
-  letter-spacing: 0.18em;
-  color: var(--text-muted);
+  letter-spacing: 0.08em;
+  color: var(--text-primary);
 
   display: flex;
   align-items: center;
@@ -346,15 +322,6 @@ onUnmounted(() => {
   }
 }
 
-/* ---------- Sonar ping (portal — teleported to body, position:fixed) ---------- */
-/* Scoped styles don't apply to teleported nodes, so these go in a global
-   stylesheet OR you add :deep() / remove scoped for this block.
-   Easiest: move these rules into your global CSS (e.g. main.css / index.css).
-   They're namespaced with wr-ping- so there's no collision risk.            */
-
-@media (prefers-reduced-motion: reduce) {
-  .wr-ping-ring { display: none; }
-}
 .wordmark {
   margin: 0;
   font-weight: 400;
@@ -438,7 +405,19 @@ onUnmounted(() => {
   .tab-dot { animation: none; }
 }
 
+/* ---------- Slim one-line header on inner pages ---------- */
+.slim .content { padding: 0; }
+.slim .mark-wrap { width: 36px; height: 36px; }
+.slim .main-content { flex-flow: row wrap; justify-content: space-between; gap: 0.5rem 1rem; }
+.slim .wordmark { order: -1; }
+.slim .wet, .slim .read { font-size: 1.5rem; }
+.slim .the { display: none; }
+.slim .time-section { display: none; }
+
 /* ---------- Mobile ---------- */
+@media (max-width: 640px) {
+  .time-section { display: none; }
+}
 @media (max-width: 480px) {
   .content { gap: 0.6rem; padding: 0.35rem 0.5rem; }
   .mark-wrap { width: 44px; height: 44px; }
@@ -446,56 +425,6 @@ onUnmounted(() => {
   .the { font-size: 0.7rem; margin-bottom: 0.32rem; }
   .hairline { display: none; }
   .timestamp { display: none; }
-  .mode-tab { font-size: 0.68rem; letter-spacing: 0.12em; padding: 0.25em 0.6em 0.25em 0.5em; }
-}
-</style>
-
-<!-- NOT scoped — these rules target the teleported node that lives on <body> -->
-<style>
-.wr-ping-portal {
-  position: fixed;
-  top: var(--ping-y);
-  left: var(--ping-x);
-  width: 0;
-  height: 0;
-  pointer-events: none;
-  z-index: 9999;
-}
-
-.wr-ping-ring {
-  position: absolute;
-  /* 60vw diameter — expands well past half the page from the logo origin */
-  width: 60vw;
-  height: 60vw;
-  top: calc(-30vw);
-  left: calc(-30vw);
-  border-radius: 50%;
-  border: 1.5px solid transparent;
-  animation: wr-sonar-ping 1.8s cubic-bezier(0.15, 0.5, 0.35, 1) forwards;
-}
-
-.wr-ping-ring-2 {
-  animation-delay: 0.32s;
-}
-
-@keyframes wr-sonar-ping {
-  0% {
-    transform: scale(0);
-    opacity: 0;
-    border-color: transparent;
-  }
-  6% {
-    opacity: 1;
-    border-color: rgba(126, 196, 203, 0.5);
-  }
-  100% {
-    transform: scale(1);
-    opacity: 0;
-    border-color: rgba(74, 158, 166, 0);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .wr-ping-portal { display: none; }
+  .mode-tab { font-size: 0.68rem; padding: 0.5em 0.6em; }
 }
 </style>

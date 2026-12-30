@@ -1,6 +1,6 @@
 <template>
-  <section class="card">
-    <span class="section-eyebrow">{{ eyebrow }}</span>
+  <section v-show="activePart || filteredTiles.length" class="card">
+    <span v-if="eyebrow" class="section-eyebrow">{{ eyebrow }}</span>
 
     <!-- ── Tile grid view ── -->
     <template v-if="!activePart">
@@ -9,7 +9,7 @@
         <!-- <input v-model="filter" class="group-filter" type="text" placeholder="Filter…" /> -->
       </div>
 
-      <div v-if="filteredTiles.length" class="tiles-grid">
+      <div class="tiles-grid">
         <button
           v-for="tile in filteredTiles"
           :key="tile.label"
@@ -19,10 +19,9 @@
           <div class="tile-icon">
             <img :src="tile.icon" :alt="tile.label" class="tile-img" />
           </div>
-          <span class="tile-label">{{ tile.label }}</span>
+          <span class="tile-label">{{ tile.label.replace('_', ' ') }}</span>
         </button>
       </div>
-      <p v-else class="no-results">No tiles match "{{ filter }}"</p>
     </template>
 
     <!-- ── Viewer view ── -->
@@ -50,6 +49,7 @@
 
 <script setup>
 import { ref, computed } from 'vue'
+import { filterTiles } from '@/filterTiles'
 import MriAtlasViewer from '@/components/MriAtlasViewer.vue'
 const props = defineProps({
   eyebrow: { type: String, default: '' },
@@ -63,15 +63,7 @@ const props = defineProps({
 
 // ─── Filter ──────────────────────────────────────────────────────────────────
 // 
-const filteredTiles = computed(() => {
-  const q = props.filter.toLowerCase().trim()
-  return q
-    ? props.tiles.filter(t =>
-        t.label.toLowerCase().includes(q) ||
-        (t.keywords && t.keywords.toLowerCase().includes(q))
-      )
-    : props.tiles
-})
+const filteredTiles = computed(() => filterTiles(props.tiles, props.filter))
 
 // ─── Viewer state ────────────────────────────────────────────────────────────
 const activePart = ref(null)
@@ -137,78 +129,6 @@ function closeViewer() {
 .group-filter:focus { border-color: var(--accent); }
 
 /* ── Tiles ── */
-.tiles-grid {
-  display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: var(--tile-gap, 12px);
-  padding: 4px;
-}
-
-.tile {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  background: none;
-  border: none;
-  cursor: pointer;
-  gap: 8px;
-  padding: 4px;
-}
-.tile-icon {
-  width: var(--tile-icon-size);
-  height: var(--tile-icon-size);
-  font-size: var(--tile-icon-font);
-  background: var(--bg-raised);
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: background 0.18s, border-color 0.18s, transform 0.15s, box-shadow 0.18s;
-  position: relative;
-  overflow: hidden;
-}
-
-.tile-icon::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(135deg, var(--sheen) 0%, transparent 60%);
-  border-radius: 14px;
-}
-
-.tile:hover .tile-icon {
-  background: var(--bg-hover);
-  border-color: var(--border-light);
-  transform: translateY(-2px);
-  box-shadow: 0 6px 20px var(--shadow);
-}
-
-.tile-img {
-  width: 90%;
-  height: 90%;
-  object-fit: contain;
-  border-radius: 4px;
-}
-
-.tile-label {
-  font-size: 10.5px;
-  font-weight: 400;
-  color: var(--text-muted);
-  text-align: center;
-  line-height: 1.3;
-  transition: color 0.18s;
-  margin-bottom: 10px;
-}
-.tile:hover .tile-label { color: var(--text-primary); }
-
-.no-results {
-  font-size: 12px;
-  color: var(--text-dim);
-  font-style: italic;
-  padding: 8px 0;
-}
-
 /* ── Viewer header ── */
 .viewer-header {
   display: flex;
@@ -253,16 +173,4 @@ function closeViewer() {
 }
 
 .learn-more:hover { opacity: 0.75; }
-.tiles-grid {
-  display: grid;
-  grid-template-columns: repeat(8, 1fr);
-  gap: var(--tile-gap);
-  max-height: calc(var(--tile-icon-size) * 3.8);
-  overflow-y: auto;
-  padding: 4px;
-}
-
-.tiles-grid::-webkit-scrollbar { width: 4px; }
-.tiles-grid::-webkit-scrollbar-track { background: transparent; }
-.tiles-grid::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
 </style>

@@ -1,10 +1,32 @@
 <template>
-  <section class="card">
-    <span class="section-eyebrow">{{ eyebrow }}</span>
-    <div class="card-header">
+  <section v-show="filteredTiles.length" class="card" :class="{ 'card--quiet': collapsible }">
+    <span v-if="eyebrow" class="section-eyebrow">{{ eyebrow }}</span>
+    <h2 v-if="collapsible" class="card-title">
+      <button class="quiet-toggle" type="button" :aria-expanded="showTiles" @click="toggleQuiet">
+        <span class="quiet-label">{{ title }}</span>
+        <span class="quiet-count">{{ tiles.length }}</span>
+        <i class="ti" :class="showTiles ? 'ti-chevron-up' : 'ti-chevron-down'" aria-hidden="true"></i>
+      </button>
+    </h2>
+    <div v-else class="card-header">
       <h2 class="card-title">{{ title }}</h2>
     </div>
-    <div v-if="filteredTiles.length" class="tiles-grid">
+    <div v-show="!searching"><slot /></div>
+    <button v-if="toggleLabel && !searching" class="toggle" type="button" :aria-expanded="showTiles" @click="open = !open">
+      <span class="toggle-icons" aria-hidden="true">
+        <img v-for="tile in tiles.slice(0, 4)" :key="tile.label" :src="tile.icon" alt="" />
+      </span>
+      <span class="toggle-text">
+        <span class="toggle-label">{{ toggleLabel }}</span>
+        <span class="toggle-hint">{{ toggleHint }}</span>
+      </span>
+      <span class="toggle-action">
+        {{ showTiles ? 'Hide teams' : `Show all ${tiles.length} teams` }}
+        <i class="ti" :class="showTiles ? 'ti-chevron-up' : 'ti-chevron-down'" aria-hidden="true"></i>
+      </span>
+    </button>
+    <template v-if="showTiles">
+    <div class="tiles-grid" :class="{ 'tiles-grid--compact': compact }">
       <a v-for="tile in filteredTiles" :key="tile.label" :href="tile.url" class="tile">
         <div class="tile-icon">
           <img :src="tile.icon" :alt="tile.label" class="tile-img" />
@@ -12,26 +34,40 @@
         <span class="tile-label">{{ tile.label }}</span>
       </a>
     </div>
-    <p v-else class="no-results">No tiles match "{{ filter }}"</p>
+    </template>
   </section>
 </template>
 <script setup>
-import { computed } from 'vue'
+import { ref, computed } from 'vue'
+import { filterTiles } from '@/filterTiles'
 const props = defineProps({
   eyebrow: { type: String, default: '' },
   title: { type: String, required: true },
   tiles: { type: Array, required: true },
   filter: { type: String, default: '' },
+  compact: { type: Boolean, default: false },
+  // When set, tiles stay tucked behind a button with this label
+  toggleLabel: { type: String, default: '' },
+  toggleHint: { type: String, default: '' },
+  // Quiet one-line section that opens on click and remembers its state
+  collapsible: { type: Boolean, default: false },
 })
-const filteredTiles = computed(() => {
-  const q = props.filter.toLowerCase().trim()
-  return q
-    ? props.tiles.filter(t =>
-        t.label.toLowerCase().includes(q) ||
-        (t.keywords && t.keywords.toLowerCase().includes(q))
-      )
-    : props.tiles
+const searching = computed(() => !!props.filter.trim())
+const storageKey = `open:${props.title}`
+const open = ref(false)
+if (props.collapsible) {
+  try { open.value = localStorage.getItem(storageKey) === '1' } catch { /* storage blocked: starts closed */ }
+}
+function toggleQuiet() {
+  open.value = !open.value
+  try { localStorage.setItem(storageKey, open.value ? '1' : '0') } catch { /* storage blocked: just won't persist */ }
+}
+// Searching reveals tucked tiles so matches are never hidden
+const showTiles = computed(() => {
+  if (open.value) return true
+  return searching.value || !(props.collapsible || props.toggleLabel)
 })
+const filteredTiles = computed(() => filterTiles(props.tiles, props.filter))
 </script>
 
 <style scoped>
@@ -84,19 +120,6 @@ const filteredTiles = computed(() => {
 .group-filter::placeholder { color: var(--text-dim); }
 .group-filter:focus { border-color: var(--accent); }
 
-.tiles-grid {
-  display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: var(--tile-gap);
-  max-height: calc(var(--tile-icon-size) * 5);
-  overflow-y: auto;
-  padding: 4px;
-}
-
-.tiles-grid::-webkit-scrollbar { width: 4px; }
-.tiles-grid::-webkit-scrollbar-track { background: transparent; }
-.tiles-grid::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
-
 @media (max-height: 800px) {
   .card-header { margin-bottom: 10px; }
   .section-eyebrow { margin-bottom: 2px; }
@@ -107,79 +130,52 @@ const filteredTiles = computed(() => {
   .group-filter { padding: 5px 10px; font-size: 11px; }
 }
 
-.tile {
+.toggle {
+  width: 100%;
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
   align-items: center;
-  text-decoration: none;
-  gap: 8px;
-  padding: 4px;
+  gap: 10px 16px;
+  min-height: 68px;
+  padding: 12px 18px;
+  background: var(--accent-glow);
+  border: 1px solid var(--accent);
+  border-radius: 12px;
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.12s;
 }
+.toggle:hover { background: var(--bg-hover); }
+.toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.toggle + .tiles-grid { margin-top: 12px; }
+.toggle-icons { display: flex; }
+.toggle-icons img { width: 38px; height: 38px; border-radius: 10px; border: 2px solid var(--bg-surface); }
+.toggle-icons img + img { margin-left: -12px; }
+.toggle-text { flex: 1 1 200px; }
+.toggle-label { display: block; font-size: 16px; font-weight: 600; }
+.toggle-hint { display: block; margin-top: 2px; font-size: 12.5px; color: var(--text-muted); }
+.toggle-action { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: var(--accent-bright); }
+.toggle-action .ti { font-size: 20px; }
 
-.tile-icon {
-  width: var(--tile-icon-size);
-  height: var(--tile-icon-size);
-  font-size: var(--tile-icon-font);
-  background: var(--bg-raised);
-  border: 1px solid var(--border);
-  border-radius: 14px;
+.card--quiet { padding: 0 22px; }
+.card--quiet .tiles-grid { padding-bottom: 16px; }
+.quiet-toggle {
+  width: 100%;
   display: flex;
   align-items: center;
-  justify-content: center;
-  transition: background 0.18s, border-color 0.18s, transform 0.15s, box-shadow 0.18s;
-  position: relative;
-  overflow: hidden;
+  gap: 10px;
+  min-height: 52px;
+  background: none;
+  border: none;
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
 }
-
-.tile-icon::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(135deg, var(--sheen) 0%, transparent 60%);
-  border-radius: 14px;
-}
-
-.tile:hover .tile-icon {
-  background: var(--bg-hover);
-  border-color: var(--border-light);
-  transform: translateY(-2px);
-  box-shadow: 0 6px 20px var(--shadow);
-}
-
-.tile-label {
-  font-size: 10.5px;
-  font-weight: 400;
-  color: var(--text-muted);
-  text-align: center;
-  line-height: 1.3;
-  width: var(--tile-width)*2;
-  white-space: normal;
-  overflow: visible;
-  text-overflow: unset;
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  transition: color 0.18s;
-  margin-bottom: 10px;
-}
-
-.tile:hover .tile-label { color: var(--text-primary); }
-
-.no-results {
-  font-size: 12px;
-  color: var(--text-dim);
-  font-style: italic;
-  padding: 8px 0;
-}
-.tile-img {
-  width: 90%;
-  height: 90%;
-  object-fit: contain;
-  border-radius: 4px;
-}
-
-@media (max-height: 800px) {
-  .tile-img { width: 90%; height: 90%; }
-}
+.quiet-toggle:hover { color: var(--accent-bright); }
+.quiet-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.quiet-count { flex: 1; font-size: 13px; color: var(--text-muted); }
+.quiet-toggle .ti { font-size: 20px; color: var(--text-muted); }
 </style>

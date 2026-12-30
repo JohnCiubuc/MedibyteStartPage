@@ -131,7 +131,7 @@
 import { ref, reactive } from 'vue'
 import CalendarPicker from './CalendarPicker.vue'
 
-const API_BASE = "https://medibyte.app/api";
+const API_BASE = "https://thewetread.com/api";
 
 const form = reactive({
   studyId: '',

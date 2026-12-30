@@ -3,7 +3,7 @@
     <!-- Header -->
     <div class="mb-6 text-center">
       <h3 class="text-2xl font-bold text-[var(--text-primary)] tracking-tight mb-4">MRI {{ bodyPart }} Anatomy</h3>
-      <p class="text-gray-500 text-xs mt-4">Scroll or drag the image to navigate slices</p>
+      <p class="text-gray-500 text-xs mt-4">Scroll or drag the image to navigate slices · {{ currentIndex + 1 }} / {{ maxNumber + 1 }}</p>
     </div>
 
 
@@ -23,7 +23,7 @@ class="relative w-[200px] bg-black rounded-lg overflow-hidden border border-gray
         :key="i"
         :src="imageUrl(i)"
         :alt="`${bodyPart} slice ${i}`"
-class="block w-full h-auto object-contain" style="width: 700px;"
+class="block w-full h-auto object-contain" style="width: 700px; max-width: 100%;"
         v-show="i === currentIndex"
         draggable="false"
       />
@@ -93,11 +93,11 @@ function imageUrl(index) {
 
 // ─── Navigation ──────────────────────────────────────────────────────────────
 function next() {
-  currentIndex.value = currentIndex.value >= props.maxNumber ? 0 : currentIndex.value + 1
+  currentIndex.value = Math.min(currentIndex.value + 1, props.maxNumber)
 }
 
 function prev() {
-  currentIndex.value = currentIndex.value <= 0 ? props.maxNumber : currentIndex.value - 1
+  currentIndex.value = Math.max(currentIndex.value - 1, 0)
 }
 
 // ─── Mouse wheel ─────────────────────────────────────────────────────────────
